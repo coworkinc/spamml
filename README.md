@@ -100,7 +100,7 @@ Training data:
 | Febriyansyah/phishing-emails-multilingual | MIT |
 | Our own made-up service and office mail, 12 languages | own work |
 
-The tree packing and evaluation follow [webxtract](https://github.com/taehnkim/webxtract) (MIT). See `NOTICE`.
+Third-party licence notices are in `NOTICE`.
 
 Made for [Mailflare](https://github.com/coworkinc/mailflare).
 

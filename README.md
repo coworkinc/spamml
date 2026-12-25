@@ -106,7 +106,54 @@ Made for [Mailflare](https://github.com/coworkinc/mailflare).
 
 ## Benchmarks
 
-Results pending.
+spamml against other filters on the same emails. Each cell is **unwanted mail caught** (good mail wrongly flagged).
+
+| filter | caught, 0.1% target | caught, 0.5% target | caught, default cut-off | newest 3 months, default | median ms | size |
+|---|---|---|---|---|---|---|
+| spamml 0.1.0 | 90.6% (0.15%) | 96.5% (0.53%) | 80.8% (0.06%) | 85.6% (0.00%) | 0.22 | 844 KB gzipped |
+| Mailflare rules | 0.8% (0.05%) | 1.2% (0.11%) | 0.0% (0.00%) | 0.0% (0.00%) | 0.42 | built into Mailflare |
+| Mailflare rules + spamml | 81.5% (0.09%) | 81.5% (0.09%) | 0.8% (0.00%) | 1.0% (0.00%) | 0.69 | Mailflare + 844 KB |
+| SpamAssassin, as installed | 7.8% (0.06%) | 16.7% (0.28%) | 12.3% (0.18%) | 11.0% (0.00%) | 37 | 227 MB |
+| SpamAssassin + word learner | 44.8% (0.11%) | 85.4% (0.49%) | 37.3% (0.08%) | 37.1% (0.00%) | 41 | 227 MB + 164 MB learned words |
+| Rspamd, as installed | 3.4% (0.05%) | 7.6% (0.54%) | 31.6% (23.63%) | 19.1% (59.75%) | 1.32 | 268 MB |
+| Rspamd, preparation rules off | 7.2% (0.11%) | 11.3% (0.27%) | 6.8% (0.11%) | 4.8% (8.62%) | 1.32 | 268 MB |
+| Rspamd + word learner | 43.0% (0.12%) | 69.5% (0.54%) | 81.9% (5.28%) | 55.7% (18.22%) | 2.22 | 268 MB + 95 MB learned words |
+| Rspamd + word learner, preparation rules off | 60.3% (0.14%) | 73.5% (0.43%) | 22.0% (0.04%) | 23.2% (1.13%) | 2.22 | 268 MB + 95 MB learned words |
+| Bogofilter | 76.9% (0.14%) | 91.7% (0.49%) | 79.8% (0.30%) | 82.9% (0.85%) | 6.23 | 0.3 MB program + 206 MB learned words |
+| RoBERTa spam | 38.9% (0.07%) | 63.7% (0.46%) | 90.5% (7.42%) | 81.8% (14.69%) | 97 | 500 MB |
+| BERT-tiny Enron | 22.0% (0.21%) | 32.3% (0.55%) | 95.6% (32.97%) | 88.6% (59.18%) | 4.23 | 18 MB |
+
+- "Target" means the cut-off was set on a separate slice of mail to wrongly flag at most that share of good mail. The bracket is what it then flagged.
+- "Default" is each filter's own cut-off.
+- Test mail: 14,263 unwanted and 16,845 good public emails up to 2024. "Newest 3 months": 598 unwanted and 708 good.
+- "Word learner" rows were also taught our training mail.
+
+Phishing only:
+
+| filter | caught, 0.1% target | caught, 0.5% target | caught, default cut-off | median ms | size |
+|---|---|---|---|---|---|
+| DistilBERT phishing | 37.2% (0.24%) | 65.1% (0.88%) | 88.7% (4.65%) | 46 | 269 MB |
+| spamml 0.1.0 | 94.1% (0.15%) | 97.9% (0.53%) | 88.5% (0.06%) | 0.22 | 844 KB gzipped |
+| Mailflare rules | 9.7% (0.05%) | 11.4% (0.11%) | 0.0% (0.00%) | 0.42 | built into Mailflare |
+| Mailflare rules + spamml | 89.7% (0.09%) | 89.7% (0.09%) | 9.4% (0.00%) | 0.69 | Mailflare + 844 KB |
+| SpamAssassin, as installed | 32.4% (0.06%) | 55.6% (0.28%) | 45.4% (0.18%) | 37 | 227 MB |
+| SpamAssassin + word learner | 75.5% (0.11%) | 89.0% (0.49%) | 72.0% (0.08%) | 41 | 227 MB + 164 MB learned words |
+| Rspamd, as installed | 8.6% (0.05%) | 18.5% (0.54%) | 52.0% (23.63%) | 1.32 | 268 MB |
+| Rspamd, preparation rules off | 14.6% (0.11%) | 23.2% (0.27%) | 14.6% (0.11%) | 1.32 | 268 MB |
+| Rspamd + word learner | 58.0% (0.12%) | 70.3% (0.54%) | 79.9% (5.28%) | 2.22 | 268 MB + 95 MB learned words |
+| Rspamd + word learner, preparation rules off | 78.0% (0.14%) | 86.1% (0.43%) | 59.6% (0.04%) | 2.22 | 268 MB + 95 MB learned words |
+| Bogofilter | 74.8% (0.14%) | 92.0% (0.49%) | 78.9% (0.30%) | 6.23 | 0.3 MB program + 206 MB learned words |
+| RoBERTa spam | 28.0% (0.07%) | 49.0% (0.46%) | 84.5% (7.42%) | 97 | 500 MB |
+| BERT-tiny Enron | 16.6% (0.21%) | 23.9% (0.55%) | 93.2% (32.97%) | 4.23 | 18 MB |
+
+- **These tests favour spamml and Bogofilter.** The test mail comes from the same sources as their training mail, and was already used to measure spamml. No fresh test set exists yet, so this does not show which filter is best.
+- **spamml loses on newer mail.** An earlier spamml model, tested on 2025 and later mail at a 0.5% target, caught 83.0%. Bogofilter caught 93.3% and SpamAssassin with a word learner 88.6%.
+- **In Mailflare the plugin does not move mail on its own.** It adds at most 40 points and the strictest spam cut-off is 55. With an empty account, rules plus spamml caught 0.8% at that cut-off.
+- **Old mail hides live checks.** No blocklists, SPF, DKIM or contacts. Rspamd, SpamAssassin and Mailflare are likely to do better on real incoming mail.
+- **Rspamd is shown twice.** Five of its rules react to how the test mail was prepared, not to the message.
+- **Ordinary service mail:** spamml flagged 3 of 59 made-up receipts, codes and notices at its own cut-off (Mailflare rules and SpamAssassin as installed flagged none). At the looser 0.5% target cut-off it flagged 21.
+
+Full tables, versions and method: [BENCHMARKS.md](BENCHMARKS.md).
 
 ## Licence
 

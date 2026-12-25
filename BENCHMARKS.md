@@ -31,7 +31,7 @@ Word learners were taught exactly the training messages of the spamml model they
 
 - spamml and the AI models: subject, text, HTML, From, Reply-To and attachment names (the AI models: subject and visible text).
 - Rspamd, SpamAssassin, Bogofilter and Mailflare rules: raw messages. Of 54,859 messages, 16,383 are originals with their `Received` headers, 6,681 are list-archive originals without them, and 31,795 were rebuilt. Originals were used with archive, list and earlier-filter headers removed (`X-Spam-*`, `List-*`, `Delivered-To`, `Return-Path`, `Sender`, `Precedence` and the like). `Received` was kept. Missing `Date`, `To` or `Message-ID` were added.
-- Where a public set has only sender, subject and body, a minimal message was built with a fixed `Date`, `To` and `Message-ID`, so header rules do not punish it for being rebuilt. These are reported separately.
+- Where a public set has only sender, subject and body, a minimal message was built with a fixed `Date`, `To` and `Message-ID`, to reduce header rules that punish it for being rebuilt. Some still fire (see the Rspamd section). Results by form are reported separately.
 - The word learners were taught from rebuilt messages for every training row, so that archive headers could not give the answer away.
 - Rspamd's learner decides for itself what to store: it skips mail it is already sure about. Training mail was fed spam and good mixed, in proportion. It stored 27,066 unwanted and 28,664 good messages for the shipped-model set, and 26,579 and 27,809 for the earlier one. None were refused. SpamAssassin stored 96,800 and 192,782, and 87,017 and 180,361.
 - Attachments are empty parts with only their name and type.

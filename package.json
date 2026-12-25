@@ -1,0 +1,45 @@
+{
+	"name": "spamml",
+	"version": "0.1.0",
+	"description": "Small spam and phishing model for email that runs anywhere JavaScript runs.",
+	"type": "module",
+	"license": "MIT",
+	"main": "./dist/spam-model.js",
+	"types": "./dist/spam-model.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/spam-model.d.ts",
+			"default": "./dist/spam-model.js"
+		},
+		"./package.json": "./package.json"
+	},
+	"files": [
+		"dist",
+		"src",
+		"test",
+		"NOTICE",
+		"LICENSE",
+		"README.md"
+	],
+	"sideEffects": false,
+	"engines": {
+		"node": ">=20"
+	},
+	"scripts": {
+		"build": "esbuild src/index.js --bundle --minify --format=esm --outfile=dist/spam-model.js && cp src/index.d.ts dist/spam-model.d.ts",
+		"test": "node --test test/*.test.js"
+	},
+	"devDependencies": {
+		"esbuild": "^0.28.2"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/coworkinc/spamml.git"
+	},
+	"keywords": [
+		"spam",
+		"phishing",
+		"email",
+		"classifier"
+	]
+}

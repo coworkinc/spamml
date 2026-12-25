@@ -108,6 +108,12 @@ Made for [Mailflare](https://github.com/coworkinc/mailflare).
 
 spamml against other filters on the same emails. Each cell is **unwanted mail caught** (good mail wrongly flagged).
 
+![Unwanted mail caught by each filter, higher is better](assets/benchmark-quality.png)
+
+![Time to check one email for each filter, lower is better](assets/benchmark-speed.png)
+
+![Space on disk for each filter, lower is better](assets/benchmark-size.png)
+
 | filter | caught, 0.1% target | caught, 0.5% target | caught, default cut-off | newest 3 months, default | median ms | size |
 |---|---|---|---|---|---|---|
 | spamml 0.1.0 | 90.6% (0.15%) | 96.5% (0.53%) | 80.8% (0.06%) | 85.6% (0.00%) | 0.22 | 844 KB gzipped |

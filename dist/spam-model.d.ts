@@ -5,9 +5,12 @@ export type SpamModelInput = {
 	fromAddr?: string | null;
 	replyTo?: string | null;
 	attachments?: ReadonlyArray<{ filename?: string | null; type?: string | null; mimeType?: string | null }>;
-	/** `true` only after your own mail server confirmed DMARC for the From address. spamml cannot check this. */
+	/**
+	 * A From address can be faked and spamml cannot check it. An app that receives mail should pass `false`
+	 * whenever DMARC did not pass (failed or missing). Only `false` turns the trusted lists off.
+	 */
 	senderVerified?: boolean;
-	/** The user's own trusted addresses and domains. Used only with `senderVerified`. */
+	/** The user's own trusted addresses and domains. */
 	trustedSenders?: ReadonlyArray<string>;
 };
 
@@ -18,7 +21,7 @@ export type SpamModelResult = {
 	flagged: boolean;
 	threshold: number;
 	reasons: string[];
-	/** Present when the sender is verified and on a trusted list: the mail is not flagged. */
+	/** Present when the sender is on a trusted list and `senderVerified` is not `false`: the mail is not flagged. */
 	trusted?: true;
 };
 

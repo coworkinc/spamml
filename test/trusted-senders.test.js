@@ -10,18 +10,24 @@ const phish = {
 };
 const from = (fromAddr, extra) => score({ ...phish, fromAddr, ...extra });
 
-test("a verified sender on the list is not flagged, and the probability is the model's own", () => {
-	const plain = from("PayPal <service@paypal.com>");
+test("a listed sender is trusted by default, and the probability is the model's own", () => {
+	const plain = from("PayPal <service@paypal.com>", { senderVerified: false });
 	assert.ok(plain.flagged);
-	assert.deepEqual(from("PayPal <service@paypal.com>", { senderVerified: true }), {
-		probability: plain.probability, kind: "ham", flagged: false, threshold: plain.threshold, reasons: [], trusted: true,
-	});
+	assert.equal(plain.trusted, undefined);
+	const trusted = { probability: plain.probability, kind: "ham", flagged: false, threshold: plain.threshold, reasons: [], trusted: true };
+	for (const extra of [undefined, { senderVerified: true }]) assert.deepEqual(from("PayPal <service@paypal.com>", extra), trusted);
 });
 
-test("without senderVerified the lists do nothing", () => {
-	const plain = from("service@paypal.com");
-	for (const senderVerified of [undefined, false, "true", 1]) {
-		assert.deepEqual(from("service@paypal.com", { senderVerified, trustedSenders: ["paypal.com"] }), plain);
+test("only the boolean false turns the lists off", () => {
+	for (const senderVerified of [undefined, null, true, "false", 0]) assert.equal(from("service@paypal.com", { senderVerified }).trusted, true, String(senderVerified));
+	assert.equal(from("service@paypal.com", { senderVerified: false, trustedSenders: ["paypal.com"] }).trusted, undefined);
+});
+
+test("capitals, spaces and the form of the body do not matter", () => {
+	for (const fromAddr of ["GitHub <noreply@github.com>", "noreply@github.com", "NoReply@GitHub.COM", "  GitHub <noreply@github.com>  ", "  noreply@github.com "]) {
+		for (const body of [{ text: "Reset your password" }, { html: "<p>Reset your password</p>" }, { text: "Reset your password", html: "<p>Reset your password</p>" }]) {
+			assert.equal(score({ fromAddr, subject: "Reset", ...body }).trusted, true, fromAddr);
+		}
 	}
 });
 
@@ -33,14 +39,17 @@ test("the built-in list and its notation", () => {
 test("lookalikes stay flagged", () => {
 	for (const address of ["service@paypal-login.com", "service@paypal.top", "noreply@github.com.evil.test", "service@notpaypal.com", "paypal.com@evil.test", '"service@paypal.com" <x@evil.test>']) {
 		assert.equal(isTrustedSender(address), false, address);
-		assert.ok(from(address, { senderVerified: true }).flagged, address);
+		for (const senderVerified of [undefined, true]) assert.ok(from(address, { senderVerified }).flagged, address);
 	}
 });
 
 test("the caller's own list", () => {
 	const trustedSenders = ["Friend@X.com", " mybank.example "];
-	for (const address of ["friend@x.com", "alerts@mybank.example", "a@mail.mybank.example"]) assert.equal(from(address, { senderVerified: true, trustedSenders }).trusted, true, address);
-	for (const address of ["other@x.com", "a@notmybank.example", "a@mybank.example.evil.test"]) assert.equal(from(address, { senderVerified: true, trustedSenders }).trusted, undefined, address);
+	for (const address of ["friend@x.com", "alerts@mybank.example", "a@mail.mybank.example"]) {
+		for (const senderVerified of [undefined, true]) assert.equal(from(address, { senderVerified, trustedSenders }).trusted, true, address);
+		assert.equal(from(address, { senderVerified: false, trustedSenders }).trusted, undefined, address);
+	}
+	for (const address of ["other@x.com", "a@notmybank.example", "a@mybank.example.evil.test"]) for (const senderVerified of [undefined, true]) assert.equal(from(address, { senderVerified, trustedSenders }).trusted, undefined, address);
 });
 
 test("bad input trusts nobody and does not throw", () => {
@@ -53,6 +62,8 @@ test("bad input trusts nobody and does not throw", () => {
 	}
 });
 
-test("untrusted mail gets the same result with the new fields", () => {
-	for (const message of messages()) assert.deepEqual(score({ ...message, senderVerified: false, trustedSenders: ["example.com"] }), score(message));
+test("unlisted senders get the same result with or without the new fields", () => {
+	for (const message of messages()) {
+		for (const senderVerified of [true, false]) assert.deepEqual(score({ ...message, senderVerified, trustedSenders: ["unused.test"] }), score(message));
+	}
 });

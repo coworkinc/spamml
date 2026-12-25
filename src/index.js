@@ -27,8 +27,9 @@ export function score(email) {
 	const x = [...dense, wordScore].map(Math.fround);
 	const [a, b] = header.platt;
 	const probability = 1 / (1 + Math.exp(-(a * model.raw(x) + b)));
-	// A verified sender on either list is not judged by the model. The probability stays the model's own.
-	if (email.senderVerified === true && (isTrustedSender(email.fromAddr) || isOnUserList(email.fromAddr, email.trustedSenders))) {
+	// A sender on either list is not judged by the model, unless the caller says the sender check failed.
+	// The probability stays the model's own.
+	if (email.senderVerified !== false && (isTrustedSender(email.fromAddr) || isOnUserList(email.fromAddr, email.trustedSenders))) {
 		return { probability, kind: "ham", flagged: false, threshold: header.threshold, reasons: [], trusted: true };
 	}
 	const flagged = probability >= header.threshold;

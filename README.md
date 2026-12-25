@@ -9,7 +9,7 @@ A small spam and phishing model for email. You give it a message, it gives back 
 ## Install
 
 ```bash
-npm install github:coworkinc/spamml#v0.2.0
+npm install github:coworkinc/spamml#v0.3.0
 ```
 
 ## Use
@@ -33,24 +33,27 @@ Every field is optional. Only the first 200,000 characters of HTML and 60,000 of
 
 ## Trusted senders
 
-The model judges wording, so honest account mail (password resets, bank notices) can be flagged. You can let verified mail from trusted senders through:
+The model judges wording, so honest account mail (password resets, bank notices) can be flagged. Mail from a sender on the built-in list, or on your user's own list, is therefore not flagged.
+
+**A From address can be faked, and spamml cannot check it.** An app that receives mail should pass `senderVerified: false` whenever DMARC did not pass (failed or missing). Without it, a forged address on the list is let through.
 
 ```js
 const result = score({
 	fromAddr: "GitHub <noreply@github.com>",
 	subject: "Reset your GitHub password",
 	text: "...",
-	senderVerified: true, // your mail server confirmed DMARC
+	senderVerified: dmarcPassed, // from your own mail server, never from a header the sender could have written
 	trustedSenders: ["friend@x.com", "mybank.com"], // optional: this user's own list
 });
-// result.trusted === true, result.flagged === false
+// with dmarcPassed true: result.trusted === true, result.flagged === false
 ```
 
-- **spamml cannot verify a sender.** Pass `senderVerified: true` only after your own mail server confirmed DMARC. Never take it from a header the sender could have written.
-- It takes both: verified, and on the built-in list or `trustedSenders`. Without `senderVerified` the lists do nothing.
+- `senderVerified: false` turns both lists off. `true`, or leaving it out, uses them.
 - A trusted result has `trusted: true`, `flagged: false`, `kind: "ham"` and no reasons. `probability` is still the model's own number.
 - A domain in `trustedSenders` also covers what is under it. Do not put public mail domains such as `gmail.com` there.
 - `isTrustedSender(address)` tells you whether an address is on the built-in list.
+
+Changed in 0.3.0: listed senders are trusted by default. 0.2.0 needed `senderVerified: true`; 0.1.0 had no list.
 
 ## Result
 
@@ -61,7 +64,7 @@ const result = score({
 | `kind` | `"ham"` (not flagged), `"spam"` or `"phishing"` |
 | `reasons` | Short plain reasons, at most 6, only when flagged. They can quote a few words from the message |
 | `threshold` | The cut-off, about 0.992. Also exported on its own |
-| `trusted` | Only present, as `true`, for a verified sender on a trusted list |
+| `trusted` | Only present, as `true`, for a sender on a trusted list |
 
 The probability is true for the test mix (about 1 message in 3 unwanted). In a mailbox with less spam, the real chance is lower than the number says.
 

@@ -1,6 +1,6 @@
 {
 	"name": "spamml",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"description": "Small spam and phishing model for email that runs anywhere JavaScript runs.",
 	"type": "module",
 	"license": "(MIT AND Apache-2.0)",

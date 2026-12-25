@@ -26,7 +26,7 @@
 		"node": ">=20"
 	},
 	"scripts": {
-		"build": "esbuild src/index.js --bundle --minify --format=esm --outfile=dist/spam-model.js && cp src/index.d.ts dist/spam-model.d.ts",
+		"bundle": "esbuild src/index.js --bundle --minify --format=esm --outfile=dist/spam-model.js && cp src/index.d.ts dist/spam-model.d.ts",
 		"test": "node --test test/*.test.js"
 	},
 	"devDependencies": {

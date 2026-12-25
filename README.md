@@ -9,7 +9,7 @@ A small spam and phishing model for email. You give it a message, it gives back 
 ## Install
 
 ```bash
-npm install spamml
+npm install github:coworkinc/spamml#v0.1.0
 ```
 
 ## Use

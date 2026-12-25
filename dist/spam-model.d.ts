@@ -5,6 +5,10 @@ export type SpamModelInput = {
 	fromAddr?: string | null;
 	replyTo?: string | null;
 	attachments?: ReadonlyArray<{ filename?: string | null; type?: string | null; mimeType?: string | null }>;
+	/** `true` only after your own mail server confirmed DMARC for the From address. spamml cannot check this. */
+	senderVerified?: boolean;
+	/** The user's own trusted addresses and domains. Used only with `senderVerified`. */
+	trustedSenders?: ReadonlyArray<string>;
 };
 
 export type SpamModelResult = {
@@ -14,7 +18,11 @@ export type SpamModelResult = {
 	flagged: boolean;
 	threshold: number;
 	reasons: string[];
+	/** Present when the sender is verified and on a trusted list: the mail is not flagged. */
+	trusted?: true;
 };
 
 export const threshold: number;
 export function score(email: SpamModelInput): SpamModelResult;
+/** `true` when the address is on the built-in list. It says nothing about whether the sender is real. */
+export function isTrustedSender(address: string): boolean;

@@ -4,12 +4,12 @@ A small spam and phishing model for email. You give it a message, it gives back 
 
 - No dependencies and no network calls.
 - Plain ESM JavaScript for Node 20+, Cloudflare Workers and browsers.
-- It reads only the message: subject, text, HTML, From, Reply-To and attachment names and types. It does not check SPF, DKIM, DMARC, blocklists or your contacts. Keep those.
+- It reads only the message: subject, text, HTML, From, Reply-To and attachment names and types. It does not check SPF, DKIM, DMARC or blocklists. Keep those.
 
 ## Install
 
 ```bash
-npm install github:coworkinc/spamml#v0.1.0
+npm install github:coworkinc/spamml#v0.2.0
 ```
 
 ## Use
@@ -31,6 +31,27 @@ if (result.flagged) console.log(result.kind, result.reasons);
 
 Every field is optional. Only the first 200,000 characters of HTML and 60,000 of text are read.
 
+## Trusted senders
+
+The model judges wording, so honest account mail (password resets, bank notices) can be flagged. You can let verified mail from trusted senders through:
+
+```js
+const result = score({
+	fromAddr: "GitHub <noreply@github.com>",
+	subject: "Reset your GitHub password",
+	text: "...",
+	senderVerified: true, // your mail server confirmed DMARC
+	trustedSenders: ["friend@x.com", "mybank.com"], // optional: this user's own list
+});
+// result.trusted === true, result.flagged === false
+```
+
+- **spamml cannot verify a sender.** Pass `senderVerified: true` only after your own mail server confirmed DMARC. Never take it from a header the sender could have written.
+- It takes both: verified, and on the built-in list or `trustedSenders`. Without `senderVerified` the lists do nothing.
+- A trusted result has `trusted: true`, `flagged: false`, `kind: "ham"` and no reasons. `probability` is still the model's own number.
+- A domain in `trustedSenders` also covers what is under it. Do not put public mail domains such as `gmail.com` there.
+- `isTrustedSender(address)` tells you whether an address is on the built-in list.
+
 ## Result
 
 | Field | Meaning |
@@ -40,12 +61,15 @@ Every field is optional. Only the first 200,000 characters of HTML and 60,000 of
 | `kind` | `"ham"` (not flagged), `"spam"` or `"phishing"` |
 | `reasons` | Short plain reasons, at most 6, only when flagged. They can quote a few words from the message |
 | `threshold` | The cut-off, about 0.992. Also exported on its own |
+| `trusted` | Only present, as `true`, for a verified sender on a trusted list |
 
 The probability is true for the test mix (about 1 message in 3 unwanted). In a mailbox with less spam, the real chance is lower than the number says.
 
 Use it as one signal. Do not reject or delete mail on this score alone.
 
 ## Measured results
+
+These numbers are for the model alone, without trusted senders.
 
 "Caught" is the share of unwanted mail that was flagged. "Flagged" for good mail means false alarms.
 
@@ -76,7 +100,7 @@ Sources left out of training entirely are much harder: from 54% to 93% of unwant
 
 ## Size and speed
 
-- Package code: one 2.5 MB file (844 KB gzipped). The package also carries the source and tests.
+- Package code: one 2.6 MB file (849 KB gzipped). The package also carries the source and tests.
 - The weights load on the first message, which is the slow one (slowest seen: 116 ms).
 - After that: median 0.25 ms per message, 95th percentile 0.94 ms (Node, one laptop).
 
@@ -106,7 +130,7 @@ Made for [Mailflare](https://github.com/coworkinc/mailflare).
 
 ## Benchmarks
 
-spamml against other filters on the same emails. Each cell is **unwanted mail caught** (good mail wrongly flagged).
+spamml's model alone, without trusted senders, against other filters on the same emails. Each cell is **unwanted mail caught** (good mail wrongly flagged).
 
 ![Unwanted mail caught by each filter, higher is better](assets/benchmark-quality.png)
 
@@ -163,4 +187,4 @@ Full tables, versions and method: [BENCHMARKS.md](BENCHMARKS.md).
 
 ## Licence
 
-MIT. See `LICENSE` and `NOTICE`.
+MIT (`LICENSE`), except the trusted sender list, which comes from Apache SpamAssassin and Rspamd and is Apache 2.0 (`LICENSE-APACHE-2.0`). See `NOTICE`.

@@ -1,11 +1,14 @@
-// score(email) -> { probability, kind, flagged, threshold, reasons }
-// Only subject, text, html, fromAddr, replyTo and attachments are read; any may be missing.
+// score(email) -> { probability, kind, flagged, threshold, reasons, trusted? }
+// Only subject, text, html, fromAddr, replyTo, attachments, senderVerified and trustedSenders are read; any may be missing.
 
 import { extract } from "./features.js";
 import { load } from "./model.js";
 import { blob, header } from "./model-data.js";
 import { reasons } from "./reasons.js";
+import { isOnUserList, isTrustedSender } from "./trusted-senders.js";
 import { slotValue } from "./vector.js";
+
+export { isTrustedSender };
 
 let model;
 
@@ -24,6 +27,10 @@ export function score(email) {
 	const x = [...dense, wordScore].map(Math.fround);
 	const [a, b] = header.platt;
 	const probability = 1 / (1 + Math.exp(-(a * model.raw(x) + b)));
+	// A verified sender on either list is not judged by the model. The probability stays the model's own.
+	if (email.senderVerified === true && (isTrustedSender(email.fromAddr) || isOnUserList(email.fromAddr, email.trustedSenders))) {
+		return { probability, kind: "ham", flagged: false, threshold: header.threshold, reasons: [], trusted: true };
+	}
 	const flagged = probability >= header.threshold;
 	const kind = !flagged ? "ham" : kindSum * value * header.kindScale + header.kindBias > 0 ? "phishing" : "spam";
 	const contributions = flagged ? [...words].map(([slot, piece]) => [piece, model.words[slot]]) : [];

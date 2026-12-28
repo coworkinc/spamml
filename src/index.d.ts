@@ -23,9 +23,23 @@ export type SpamModelResult = {
 	reasons: string[];
 	/** Present when the sender is on a trusted list and `senderVerified` is not `false`: the mail is not flagged. */
 	trusted?: true;
+	/** Present with `{ category: true }`, for mail that is not flagged and has some wording. */
+	category?: "promotions" | "updates" | "personal";
+	/** How sure the category model is, 0 to 1. */
+	categoryProbability?: number;
+};
+
+export type SpamModelOptions = {
+	/** Also sort wanted mail into a category. */
+	category?: boolean;
 };
 
 export const threshold: number;
-export function score(email: SpamModelInput): SpamModelResult;
+/**
+ * A sketch of the visible wording, at most 128 sorted numbers, for an app that wants to compare messages.
+ * Two messages are much alike when a large share of their numbers is the same. Empty for very short text.
+ */
+export function fingerprint(email: SpamModelInput): number[];
+export function score(email: SpamModelInput, options?: SpamModelOptions): SpamModelResult;
 /** `true` when the address is on the built-in list. It says nothing about whether the sender is real. */
 export function isTrustedSender(address: string): boolean;

@@ -37,3 +37,9 @@ https://github.com/rspamd/rspamd
 
 Changes from the originals (2026-12): entries removed, both lists merged, rewritten in one notation, and domains
 added that neither list has.
+
+---
+
+Part of the training mail for the model weights in src/model-data.js comes from message-corpus
+(https://github.com/cw-l/message-corpus), MIT License, Copyright (c) 2026 Lee Cheng Wei. The licence text is the
+MIT text above. No message from it is included in this package.

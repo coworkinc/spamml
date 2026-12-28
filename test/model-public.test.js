@@ -21,3 +21,10 @@ test("very large input is handled", () => {
 	const result = score({ text: "word ".repeat(100_000), html: "<p>hello</p>".repeat(50_000) });
 	assert.ok(Number.isFinite(result.probability));
 });
+
+test("a result that leans towards unwanted says why, without common words", () => {
+	const result = score({ subject: "Verify your account now", text: "Your account has been limited. Confirm your password to restore access.", fromAddr: "T <no-reply@tidepool.example>", html: "<p>Your account has been limited. Confirm your password to restore access.</p><a href='https://tidepool.example/v'>Verify</a>" });
+	assert.ok(result.probability >= 0.5);
+	assert.ok(result.reasons.length);
+	assert.ok(!result.reasons.some((reason) => /"(your|been|has|to)"/.test(reason)));
+});

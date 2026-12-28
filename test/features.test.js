@@ -48,3 +48,15 @@ test("hostile input stays quick", () => {
 	extract({ subject: "[".repeat(5000), text: "a@".repeat(30000), html: "<a ".repeat(30000) + "<!--".repeat(1000) + "<style>".repeat(5000), fromAddr: "<".repeat(5000) });
 	assert.ok(performance.now() - start < 1500);
 });
+
+test("text the reader cannot see is not wording", async () => {
+	const { extract } = await import("../src/features.js");
+	const body = (html) => extract({ html }).body;
+	for (const style of ["display:none", "font-size:0", "color:#fff;font-size:1px", "visibility:hidden", "max-height:0;overflow:hidden", "position:absolute;left:-9999px"]) {
+		assert.equal(body(`<div style="${style}">friendly words</div><p>real text</p>`), "real text", style);
+	}
+	assert.equal(body('<style>.x{display:none}</style><div class="x">friendly</div><p>real</p>'), "real");
+	assert.equal(body('<style>@media (max-width:600px){.x{display:none}}</style><div class="x">shown</div>'), "shown");
+	assert.equal(body('<table><tr><td style="font-size:0"><div style="font-size:14px">shown</div></td></tr></table>'), "shown");
+	assert.equal(body('<div style="display:none">all there is</div>'), "all there is");
+});

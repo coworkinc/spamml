@@ -13,7 +13,7 @@ const BRANDS = ["paypal", "apple", "icloud", "microsoft", "office365", "outlook"
 const WORDS = {
 	urgency: /\b(?:urgent(?:ly)?|immediate(?:ly)?|act now|expir(?:e|es|ed|ing|ation)|suspend(?:ed)?|within (?:24|48|72)|final (?:notice|warning)|as soon as possible|limited time|last chance|deadline|terminated?|deactivat\w*|restrict(?:ed)?|locked|sofort|dringend|urgente|immédiatement|срочно)\b|立即|紧急|尽快|至急|segera/gi,
 	credential: /\b(?:verify your|confirm your|update your|validate your|log ?in to|sign ?in to|your (?:account|password|mailbox|identity)|security (?:alert|check|update)|unusual activity|click (?:here|below)|reset your|re-?activate|konto|kennwort|passwort|mot de passe|contraseña|senha)\b|账户|账号|密码|パスワード|kata sandi/gi,
-	money: /[$€£¥₹₽]\s?\d|\b\d[\d.,]*\s?(?:usd|eur|gbp|dollars?|euros?)\b|\b(?:million|billion|bitcoin|btc|crypto|wire transfer|western union|bank transfer|inheritance|beneficiary|compensation|fund)\b|元|万美元/gi,
+	money: /[$€£¥₹₽]\s?\d|\b\d[\d.,]{0,20}\s?(?:usd|eur|gbp|dollars?|euros?)\b|\b(?:million|billion|bitcoin|btc|crypto|wire transfer|western union|bank transfer|inheritance|beneficiary|compensation|fund)\b|元|万美元/gi,
 	prize: /\b(?:winner|won|lottery|prize|free|gift|bonus|reward|congratulations|selected|claim|guarantee[d]?|risk[- ]free|discount|cheap|offer|casino|viagra|cialis|pharmacy|weight loss|replica|enlarge\w*)\b|中奖|优惠|发票|hadiah/gi,
 	greeting: /\bdear (?:customer|user|sir|madam|friend|member|client|valued|beneficiary|account holder)\b|尊敬的/gi,
 	optOut: /\b(?:unsubscribe|opt[- ]?out|remove me|se désabonner|abmelden|darse de baja)\b|退订/gi,
@@ -72,6 +72,8 @@ function splitWords(text, most) {
 	return out;
 }
 
+const prepare = (text) => text.normalize("NFKC").replace(INVISIBLE, "").toLowerCase().replace(URL_IN_TEXT, " __url__ ").replace(/[^\s<>()"']{1,64}@[\w.-]{1,80}/g, " __email__ ");
+
 /** Hashed words, word pairs and four-letter pieces. Returns slot -> the piece that first hit it. */
 export function wordPieces(subject, body) {
 	const slots = new Map();
@@ -79,7 +81,6 @@ export function wordPieces(subject, body) {
 		const slot = fnv(piece) & (SLOTS - 1);
 		if (!slots.has(slot)) slots.set(slot, piece);
 	};
-	const prepare = (text) => text.normalize("NFKC").replace(INVISIBLE, "").toLowerCase().replace(URL_IN_TEXT, " __url__ ").replace(/[^\s<>()"']{1,64}@[\w.-]{1,80}/g, " __email__ ");
 	const subjectWords = splitWords(prepare(subject), 40);
 	const bodyWords = splitWords(prepare(body), 600);
 	for (const [prefix, words] of [["s:", subjectWords], ["b:", bodyWords]]) {
@@ -170,7 +171,7 @@ export function extract(email) {
 		count(normal, WORDS.urgency), count(normal, WORDS.credential), count(normal, WORDS.money), count(normal, WORDS.prize), count(normal, WORDS.greeting), count(normal, WORDS.optOut),
 		count(all, INVISIBLE, 200), count(plain, /\p{Script=Latin}[\p{Script=Cyrillic}\p{Script=Greek}]|[\p{Script=Cyrillic}\p{Script=Greek}]\p{Script=Latin}/gu, 50),
 		count(all, /[\u{1D400}-\u{1D7FF}\u{FF21}-\u{FF5A}]/gu, 50), count(rawSubject, /\p{Extended_Pictographic}/gu),
-		fromPage(page ? Math.min(1, page.text.length / Math.max(1, html.length)) : 0), fromPage(page?.hidden), fromPage(page?.tinyFont), fromPage(page?.images), fromPage(page?.remoteImages), fromPage(page?.pixels), fromPage(page?.forms), fromPage(page?.passwords), fromPage(page?.comments), fromPage(page?.scripts), fromPage(page?.metaRefresh), fromPage(Number(!text.trim())), fromPage(page ? page.images / (1 + page.text.length / 200) : 0),
+		fromPage(page ? Math.min(1, page.text.length / Math.max(1, html.length - page.unseen)) : 0), fromPage(page?.hidden), fromPage(page?.tinyFont), fromPage(page?.images), fromPage(page?.remoteImages), fromPage(page?.pixels), fromPage(page?.forms), fromPage(page?.passwords), fromPage(page?.comments), fromPage(page?.scripts), fromPage(page?.metaRefresh), fromPage(Number(!text.trim())), fromPage(page ? page.images / (1 + page.text.length / 200) : 0),
 		attachments.length,
 		names.filter((n) => RISKY.test(n)).length,
 		names.filter((n) => ARCHIVE.test(n)).length,
@@ -182,6 +183,18 @@ export function extract(email) {
 		Number(link.links === 0 && /(?<![\d.,$€£¥-])\d{4,8}(?![\d.,%-])/.test(body)),
 	];
 	return { dense, words: wordPieces(subject, body), subject, body };
+}
+
+/**
+ * A short sketch of a message's visible wording, to tell whether two messages are much alike: the 128 smallest
+ * hashes of its word pairs, sorted. Numbers read as zeros. Empty when there are too few words to compare.
+ */
+export function fingerprint(email) {
+	const { subject, body } = extract(email);
+	const words = splitWords(prepare(`${subject} ${body}`), 600);
+	const pairs = new Set();
+	for (let i = 1; i < words.length; i++) pairs.add(fnv(`${words[i - 1]} ${words[i]}`));
+	return pairs.size < 8 ? [] : [...pairs].sort((a, b) => a - b).slice(0, 128);
 }
 
 export { htmlToText };

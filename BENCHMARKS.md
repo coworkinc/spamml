@@ -1,12 +1,12 @@
 # Benchmarks
 
-spamml 0.1.0 against other spam filters on the same emails. Summary and limits: the README.
+spamml 0.4.0 and 0.3.0 against other spam filters on the same emails. Summary and limits: the README.
 
-**Read this first.** These tests favour spamml and Bogofilter:
+**Read this first.**
 
-- spamml's training mail came from the same sources as the test mail. So did the word learners added to Bogofilter, SpamAssassin and Rspamd.
-- The same test sets were already used to report spamml's own results. They are not fresh.
-- A fresh set (mail newer than the model, or from sources never opened in training) is planned but does not exist yet.
+- 0.4.0 raises far fewer false alarms than 0.3.0 but misses much modern phishing.
+- These tests favour spamml 0.4.0 and Bogofilter: their training mail came from the same sources as most of the test mail. So did the word learners added to SpamAssassin and Rspamd.
+- The test mail was used before, to report earlier versions. It is not fresh.
 - The free AI models may have trained on some of the public sets used here. We did not check which.
 - Old archived mail cannot be checked for SPF, DKIM or blocklists. Rspamd, SpamAssassin and Mailflare are likely to do better on live mail than here.
 
@@ -14,30 +14,54 @@ spamml 0.1.0 against other spam filters on the same emails. Summary and limits: 
 
 | Entry | Version | Setup |
 |---|---|---|
-| spamml | 0.1.0, `dist/spam-model.js` SHA-256 `bc8c07af0b3864f127d8f18d6e16eb1afe5c6866e0b6b90a51c16e1cf22a6dac` | the published build |
-| spamml, earlier model | SHA-256 `5307f805b359a59c74b71b407375533a40c8e243d4cfe5883ca308e8dd7aa7ad`, not shipped | trained on nothing from 2025 on; used only for the time test |
-| Mailflare rules | source at commit `f30b5455` plus work not yet committed; rule files SHA-256 `bef21d1c0ecdb6cceddbf8e16b8e3fd4ff04cf635d8772d20e6ae94a10cff188` | empty account: no contacts, reputation, learning or blocklists |
-| Mailflare rules + spamml | same, with the `email-spamml` plugin in "score" mode | adds +40, +25 or -8 points |
-| SpamAssassin | 4.0.1 (Debian package 4.0.1-5), rules update 1942549 | Docker image from `debian:trixie-slim` (`sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979`); local tests only (`-L`); auto-learning off |
+| spamml 0.4.0 | `dist/spam-model.js` SHA-256 `f7531bc4df529d49738a04cc3d73a4a50231bb1c6d3512b108d1d17def8633fd` | the published build |
+| spamml 0.3.0 | its model, built with 0.4.0's text reading code (SHA-256 `eeeb4ae68991736a9578cf91aa8079707f415aac3a2e0a17d393c3f3dab94cfe`) | see below |
+| Mailflare rules | built copy of 2026-12-26, files SHA-256 `b799d1dc5b46d75a9bee13b4570a887475c94c1cca1d3b96d79b6e5f9faa7fa2` | empty account: no contacts, reputation, learning or blocklists |
+| Mailflare rules + spamml 0.4.0 | same, with the `email-spamml` plugin in "score" mode | a flagged message gets 90 points, a doubtful one 45, 25 or 15, an ordinary one -8 |
+| SpamAssassin | 4.0.1 (Debian package 4.0.1-5), rules update 1942706 | Docker image from `debian:trixie-slim` (`sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979`); local tests only (`-L`); auto-learning off |
 | Rspamd | 4.3.4 (reports `4.3.4-dev`, git 861c9d40d), Redis 8.0.2 | official image `rspamd/rspamd@sha256:c153d32e63c872db3541c666edc5768b95c3b9a0585264126fd45e9bf8915cf8`; its own lists fetched when the image was built; network modules off (blocklists, fuzzy check, SPF, DKIM, DMARC, ARC and others) |
 | Bogofilter | 1.2.5 (Homebrew, SQLite) | default settings, trained by us |
 | RoBERTa spam | `mshenoda/roberta-spam` at `d0544d2a`, MIT, weights SHA-256 `fc4dbd430cc98939502e52d1c197928d6fda34e52dddfd6f60d957e2259f4e8a` | as published |
 | BERT-tiny Enron | `mrm8488/bert-tiny-finetuned-enron-spam-detection` at `2f5580bf`, Apache 2.0, weights SHA-256 `5bb627b957b5b18231130f3c17d8ec5d25298de59116c7a6d6fa3fb675522f53` | as published |
 | DistilBERT phishing | `cybersectony/phishing-email-detection-distilbert_v2.4.1` at `6724dec1`, Apache 2.0, weights SHA-256 `42e571f4e66cc6e34f949ebbcc61d7d2299fbfda29d2ebbbcfe11225133e6e71` | as published; phishing outputs 1 and 3 counted |
 
-Word learners were taught exactly the training messages of the spamml model they are compared with: 289,591 (96,809 unwanted) for the shipped model, 267,385 (87,024 unwanted) for the earlier one. No test or validation mail.
+Word learners were taught exactly the training messages of spamml 0.4.0: 256,165 (85,765 unwanted). No test or tuning mail. Rspamd's learner decides for itself what to store: it stored 22,741 unwanted and 23,954 good messages. SpamAssassin stored 85,756 and 170,400.
+
+## The 0.3.0 column
+
+The tables use the 0.3.0 model with the text reading of 0.4.0 (which skips hidden text). The published 0.3.0 build (SHA-256 `0aa79dad09441a3cfb1f544d5e9c8b5a16136467c24ca647ce61b0e9a34d87f2`) on the same mail, at its own cut-off:
+
+| count | as in the tables | published 0.3.0 |
+|---|---|---|
+| Our own inboxes: good flagged (of 679) | 438 | 429 |
+| PhishPLENS: good flagged (of 68) / caught (of 191) | 27 / 147 | 26 / 146 |
+| Newest public mail: caught (of 689) | 595 | 593 |
+| Hand-written check, good mail flagged (of 48) | 11 | 9 |
+| Old test, shop mail, service mail, hand-written phishing, inbox unwanted | | same |
+
+## Hand-written check
+
+48 good and 48 phishing messages, written by hand in several languages. Flagged at each model's own cut-off.
+
+| | 0.3.0 | 0.4.0 |
+|---|---|---|
+| Good mail flagged | 11 of 48 | 0 of 48 |
+| Phishing caught, all | 35 of 48 | 8 of 48 |
+| Phishing caught, English | 20 of 24 | 7 of 24 |
+| Phishing caught, other languages | 15 of 24 | 1 of 24 |
+
+## Mail no model trained on
+
+A small extra set: 38 spam from November and December 2026 and 1,040 list emails. Neither model flagged any of the list mail. Spam caught: 0.3.0 33, 0.4.0 30. It may have been looked at while 0.4.0 was chosen.
 
 ## What each filter was given
 
 - spamml and the AI models: subject, text, HTML, From, Reply-To and attachment names (the AI models: subject and visible text).
-- Rspamd, SpamAssassin, Bogofilter and Mailflare rules: raw messages. Of 54,859 messages, 16,383 are originals with their `Received` headers, 6,681 are list-archive originals without them, and 31,795 were rebuilt. Originals were used with archive, list and earlier-filter headers removed (`X-Spam-*`, `List-*`, `Delivered-To`, `Return-Path`, `Sender`, `Precedence` and the like). `Received` was kept. Missing `Date`, `To` or `Message-ID` were added.
-- Where a public set has only sender, subject and body, a minimal message was built with a fixed `Date`, `To` and `Message-ID`, to reduce header rules that punish it for being rebuilt. Some still fire (see the Rspamd section). Results by form are reported separately.
-- The word learners were taught from rebuilt messages for every training row, so that archive headers could not give the answer away.
-- Rspamd's learner decides for itself what to store: it skips mail it is already sure about. Training mail was fed spam and good mixed, in proportion. It stored 27,066 unwanted and 28,664 good messages for the shipped-model set, and 26,579 and 27,809 for the earlier one. None were refused. SpamAssassin stored 96,800 and 192,782, and 87,017 and 180,361.
+- Rspamd, SpamAssassin, Bogofilter and Mailflare rules: raw messages. Of 39,901 messages, 5,484 are originals with their `Received` headers, 2,749 are list-archive originals without them, and 31,668 were rebuilt. Originals were used with archive, list and earlier-filter headers removed. Missing `Date`, `To` or `Message-ID` were added.
+- The word learners were taught from rebuilt messages for every training email, so that archive headers could not give the answer away.
 - Attachments are empty parts with only their name and type.
-- Mailing-list footers and subject tags stay in the text. spamml strips them itself; this may help the other learners on list mail.
 
-The AI models read at most 512 tokens. Cut short: RoBERTa 17,050, BERT-tiny 15,856, DistilBERT 15,856 of 54,859 messages.
+The AI models read at most 512 tokens. Cut short: RoBERTa 10,455, BERT-tiny 9,915, DistilBERT 9,915 of 39,901 messages.
 
 ## Rspamd and the way the mail was prepared
 
@@ -55,257 +79,190 @@ With the threshold at 6, this alone can push good mail over it. So the tables al
 
 | Set | Good | Unwanted | What it is |
 |---|---|---|---|
-| Grouped test | 16,845 | 14,263 | public mail up to 2024, held out by groups of near-copies |
-| Newest three months | 708 | 598 | held out of the shipped model; good mail is all mailing lists, unwanted is almost all one spam archive |
-| Time test | 3,734 | 8,559 | 2025 and later; only for the earlier model, because the shipped one trained on most of it |
+| Old public test | 17,170 | 12,500 | public mail up to 2024, held out by groups of near-copies |
+| Newest public mail | 851 | 689 | 2025 and 2026; good mail is all mailing lists, unwanted almost all one spam archive |
+| Our own inboxes | 679 | 21 | recent real mail, not shared |
+| Shop mail | 277 | 0 | marketing mail |
+| PhishPLENS | 68 | 191 | public phishing and spam set |
 
-The counts are the 80% used for measuring. The other 20% (near-copies kept together) was used only to choose cut-offs: 4,094, 355 and 925 good messages.
+The cut-offs for "target" columns come from a separate part of the old public mail (about 20%).
 
-**Leak check.** No scored message shares a row or a near-copy group with the training mail it is judged against. A second check from the text itself found a few look-alikes, which were left out of every table: 86 from the grouped test (17 with the same words, the rest loosely similar), 2 from the newest months, 1 from the time test.
-
-Before any of that, spamml's scores here were checked against its report on the full grouped test: 87.19% caught at 0.1% flagged, and 80.57% caught with 0.062% flagged at the shipped cut-off.
+**Leak check.** No scored message shares a row or a near-copy group with the training mail. A second check from the text found look-alikes, left out of every table: 253 from the old test (45 with the same words) and 4 from the newest mail.
 
 ## How to read the tables
 
-- Each cell: **unwanted mail caught** (good mail wrongly flagged on the test part), then the 95% range of the caught figure, from resampling groups of near-copies.
-- "0.1% target": the cut-off that flags at most that share of good mail on the 20% part. The share it then flags on the test part is the figure in brackets; it can differ.
-- A message is flagged only above the cut-off, and equal scores are never split. Filters with many equal scores (Bogofilter, Mailflare rules) can flag far less than the target.
-- Default cut-offs: spamml 0.992, Mailflare 55 ("strict", the default), SpamAssassin 5.0, Rspamd 6 ("add header"), Bogofilter 0.99, AI models their most likely label.
+- Each cell: **unwanted mail caught** (good mail wrongly flagged), then the 95% range of the caught figure, from resampling groups of near-copies. Small sets give wide ranges.
+- A message is flagged only above the cut-off, and equal scores are never split.
+- Default cut-offs: spamml 0.4.0 0.975, spamml 0.3.0 0.992, Mailflare 55 ("strict"), SpamAssassin 5.0, Rspamd 6 ("add header"), Bogofilter 0.99, AI models their most likely label.
 - The 0.1% column is left out where there are fewer than 5,000 good messages.
 - AUC: 1.0 is perfect ranking. "Failed" messages count as not flagged.
 
-## Grouped test
+## Old public test (2024 and earlier)
+
+17,170 good, 12,500 bad.
 
 | filter | 0.1% target | 0.5% target | 1% target | default cut-off | AUC | failed |
 |---|---|---|---|---|---|---|
-| spamml 0.1.0 | **90.6%** (0.15%)<br>89.9 to 91.3 | **96.5%** (0.53%)<br>96.1 to 96.9 | **98.0%** (1.05%)<br>97.7 to 98.2 | **80.8%** (0.06%)<br>79.6 to 81.9 | 0.9987<br>0.9984 to 0.9989 | 0 |
-| Mailflare rules | **0.8%** (0.05%)<br>0.6 to 1.0 | **1.2%** (0.11%)<br>1.0 to 1.4 | **2.1%** (0.48%)<br>1.7 to 2.4 | **0.0%** (0.00%)<br>0.0 to 0.0 | 0.5033<br>0.4994 to 0.5070 | 0 |
-| Mailflare rules + spamml | **81.5%** (0.09%)<br>80.4 to 82.6 | **81.5%** (0.09%)<br>80.4 to 82.6 | **97.8%** (1.03%)<br>97.6 to 98.1 | **0.8%** (0.00%)<br>0.6 to 0.9 | 0.9883<br>0.9868 to 0.9898 | 0 |
-| SpamAssassin, as installed | **7.8%** (0.06%)<br>7.1 to 8.5 | **16.7%** (0.28%)<br>15.5 to 18.1 | **23.8%** (0.61%)<br>22.2 to 25.6 | **12.3%** (0.18%)<br>11.4 to 13.4 | 0.6847<br>0.6717 to 0.6985 | 0 |
-| SpamAssassin + word learner | **44.8%** (0.11%)<br>42.8 to 46.8 | **85.4%** (0.49%)<br>84.7 to 86.2 | **92.4%** (1.01%)<br>91.8 to 92.9 | **37.3%** (0.08%)<br>35.2 to 39.4 | 0.9949<br>0.9942 to 0.9959 | 0 |
-| Rspamd, as installed | **3.4%** (0.05%)<br>3.0 to 3.8 | **7.6%** (0.54%)<br>6.9 to 8.4 | **10.0%** (0.99%)<br>9.1 to 11.0 | **31.6%** (23.63%)<br>29.8 to 33.3 | 0.5003<br>0.4866 to 0.5148 | 0 |
-| Rspamd, preparation rules off | **7.2%** (0.11%)<br>6.5 to 7.9 | **11.3%** (0.27%)<br>10.3 to 12.4 | **15.3%** (0.97%)<br>14.0 to 16.7 | **6.8%** (0.11%)<br>6.2 to 7.5 | 0.5285<br>0.5107 to 0.5442 | 0 |
-| Rspamd + word learner | **43.0%** (0.12%)<br>41.1 to 45.0 | **69.5%** (0.54%)<br>67.9 to 71.1 | **73.3%** (1.09%)<br>71.8 to 74.8 | **81.9%** (5.28%)<br>80.8 to 83.1 | 0.9654<br>0.9628 to 0.9679 | 0 |
-| Rspamd + word learner, preparation rules off | **60.3%** (0.14%)<br>58.9 to 61.8 | **73.5%** (0.43%)<br>72.0 to 74.9 | **79.0%** (0.90%)<br>77.7 to 80.2 | **22.0%** (0.04%)<br>20.4 to 23.7 | 0.9856<br>0.9843 to 0.9869 | 0 |
-| Bogofilter | **76.9%** (0.14%)<br>75.8 to 78.2 | **91.7%** (0.49%)<br>91.0 to 92.3 | **94.6%** (0.99%)<br>94.1 to 95.1 | **79.8%** (0.30%)<br>78.8 to 81.0 | 0.9976<br>0.9971 to 0.9979 | 0 |
-| RoBERTa spam | **38.9%** (0.07%)<br>36.3 to 41.8 | **63.7%** (0.46%)<br>61.6 to 65.7 | **73.8%** (1.06%)<br>72.2 to 75.2 | **90.5%** (7.42%)<br>89.7 to 91.3 | 0.9750<br>0.9717 to 0.9781 | 0 |
-| BERT-tiny Enron | **22.0%** (0.21%)<br>20.2 to 23.9 | **32.3%** (0.55%)<br>30.0 to 34.7 | **41.2%** (0.91%)<br>38.9 to 43.8 | **95.6%** (32.97%)<br>95.1 to 96.0 | 0.9329<br>0.9278 to 0.9372 | 0 |
+| spamml 0.4.0 | **92.9%** (0.26%)<br>92.3 to 93.6 | **96.9%** (0.71%)<br>96.5 to 97.3 | **98.1%** (1.34%)<br>97.8 to 98.4 | **88.7%** (0.10%)<br>87.8 to 89.6 | 0.9985 | 0 |
+| spamml 0.3.0 | **90.9%** (0.15%)<br>90.1 to 91.7 | **97.0%** (0.66%)<br>96.7 to 97.4 | **98.2%** (1.31%)<br>97.9 to 98.5 | **81.0%** (0.06%)<br>79.8 to 82.3 | 0.9988 | 0 |
+| Mailflare rules | **0.8%** (0.05%)<br>0.6 to 1.0 | **1.0%** (0.10%)<br>0.9 to 1.3 | **1.9%** (0.58%)<br>1.5 to 2.3 | **0.0%** (0.00%)<br>0.0 to 0.0 | 0.5017 | 0 |
+| Mailflare rules + spamml 0.4.0 | **88.9%** (0.10%)<br>88.0 to 89.9 | **94.1%** (0.33%)<br>93.6 to 94.7 | **97.5%** (1.15%)<br>97.2 to 97.9 | **88.7%** (0.10%)<br>87.8 to 89.6 | 0.9868 | 0 |
+| SpamAssassin, as installed | **8.7%** (0.10%)<br>7.8 to 9.5 | **15.4%** (0.24%)<br>14.1 to 16.9 | **19.9%** (0.53%)<br>18.3 to 21.6 | **13.3%** (0.20%)<br>12.1 to 14.6 | 0.6846 | 0 |
+| SpamAssassin + word learner | **44.0%** (0.15%)<br>41.5 to 46.1 | **85.7%** (0.45%)<br>84.7 to 86.6 | **89.3%** (0.73%)<br>88.5 to 90.0 | **39.1%** (0.12%)<br>36.5 to 41.5 | 0.9943 | 0 |
+| Rspamd, as installed | **3.0%** (0.05%)<br>2.6 to 3.4 | **7.0%** (0.51%)<br>6.2 to 7.8 | **9.3%** (0.91%)<br>8.4 to 10.3 | **29.7%** (22.66%)<br>27.8 to 31.5 | 0.4879 | 0 |
+| Rspamd, preparation rules off | **6.5%** (0.10%)<br>5.9 to 7.2 | **10.5%** (0.27%)<br>9.4 to 11.7 | **15.4%** (1.07%)<br>13.9 to 17.0 | **6.1%** (0.10%)<br>5.5 to 6.8 | 0.5110 | 0 |
+| Rspamd + word learner | **50.3%** (0.08%)<br>47.5 to 52.8 | **67.0%** (0.61%)<br>65.2 to 68.8 | **76.2%** (1.14%)<br>74.8 to 77.6 | **80.5%** (4.24%)<br>79.3 to 81.7 | 0.9717 | 0 |
+| Rspamd + word learner, preparation rules off | **61.3%** (0.13%)<br>58.6 to 63.6 | **71.3%** (0.43%)<br>69.4 to 73.0 | **75.3%** (0.98%)<br>73.7 to 76.7 | **22.6%** (0.03%)<br>20.6 to 24.7 | 0.9855 | 0 |
+| Bogofilter | **77.9%** (0.13%)<br>76.6 to 79.4 | **92.9%** (0.62%)<br>92.3 to 93.6 | **95.8%** (1.15%)<br>95.4 to 96.3 | **81.7%** (0.34%)<br>80.5 to 82.9 | 0.9976 | 0 |
+| RoBERTa spam | **42.2%** (0.06%)<br>39.4 to 45.4 | **70.0%** (0.49%)<br>68.2 to 72.3 | **77.9%** (1.22%)<br>76.4 to 79.6 | **90.6%** (7.12%)<br>89.6 to 91.6 | 0.9765 | 0 |
+| BERT-tiny Enron | **24.7%** (0.20%)<br>22.8 to 27.0 | **36.4%** (0.54%)<br>33.9 to 39.2 | **47.8%** (1.01%)<br>45.2 to 50.6 | **95.6%** (32.87%)<br>95.2 to 96.1 | 0.9408 | 0 |
 
-## Newest three months
+## Newest public mail
 
-Small: a few hundred good messages decide the cut-offs, so the targets are rough.
-
-| filter | 0.5% target | 1% target | default cut-off | AUC | failed |
-|---|---|---|---|---|---|
-| spamml 0.1.0 | **93.8%** (0.14%)<br>91.8 to 95.8 | **96.0%** (0.71%)<br>94.2 to 97.6 | **85.6%** (0.00%)<br>82.5 to 88.6 | 0.9987<br>0.9979 to 0.9993 | 0 |
-| Mailflare rules | **8.2%** (0.28%)<br>5.8 to 10.6 | **8.2%** (0.28%)<br>5.8 to 10.6 | **0.0%** (0.00%)<br>0.0 to 0.0 | 0.4999<br>0.4741 to 0.5242 | 0 |
-| Mailflare rules + spamml | **89.8%** (0.00%)<br>87.0 to 92.3 | **89.8%** (0.00%)<br>87.0 to 92.3 | **1.0%** (0.00%)<br>0.2 to 2.3 | 0.9907<br>0.9841 to 0.9965 | 0 |
-| SpamAssassin, as installed | **39.5%** (0.85%)<br>35.0 to 43.9 | **39.5%** (0.85%)<br>35.0 to 43.9 | **11.0%** (0.00%)<br>8.5 to 13.8 | 0.8374<br>0.8134 to 0.8617 | 0 |
-| SpamAssassin + word learner | **90.8%** (0.14%)<br>88.4 to 93.1 | **93.8%** (0.71%)<br>91.8 to 95.7 | **37.1%** (0.00%)<br>32.6 to 41.4 | 0.9987<br>0.9979 to 0.9994 | 0 |
-| Rspamd, as installed | **2.3%** (1.13%)<br>1.2 to 3.6 | **2.3%** (1.13%)<br>1.2 to 3.6 | **19.1%** (59.75%)<br>15.9 to 22.6 | 0.2588<br>0.2240 to 0.2925 | 0 |
-| Rspamd, preparation rules off | **3.2%** (0.71%)<br>1.8 to 4.7 | **3.2%** (0.71%)<br>1.8 to 4.7 | **4.8%** (8.62%)<br>3.2 to 6.7 | 0.5617<br>0.5207 to 0.6010 | 0 |
-| Rspamd + word learner | **35.6%** (3.67%)<br>31.3 to 40.0 | **39.5%** (4.38%)<br>35.2 to 43.9 | **55.7%** (18.22%)<br>51.3 to 60.3 | 0.7736<br>0.7447 to 0.8053 | 0 |
-| Rspamd + word learner, preparation rules off | **46.3%** (3.11%)<br>41.7 to 50.9 | **47.3%** (4.38%)<br>42.8 to 51.9 | **23.2%** (1.13%)<br>19.7 to 27.0 | 0.9048<br>0.8847 to 0.9231 | 0 |
-| Bogofilter | **76.3%** (0.14%)<br>72.8 to 79.5 | **80.8%** (0.28%)<br>77.6 to 83.8 | **82.9%** (0.85%)<br>79.8 to 85.8 | 0.9974<br>0.9954 to 0.9986 | 0 |
-| RoBERTa spam | **16.1%** (0.00%)<br>13.1 to 19.1 | **19.6%** (0.14%)<br>16.2 to 23.0 | **81.8%** (14.69%)<br>78.6 to 84.7 | 0.9066<br>0.8899 to 0.9222 | 0 |
-| BERT-tiny Enron | **21.6%** (0.56%)<br>18.3 to 25.5 | **30.6%** (2.54%)<br>26.8 to 35.0 | **88.6%** (59.18%)<br>85.9 to 91.3 | 0.7788<br>0.7518 to 0.8133 | 0 |
-
-## Time test, earlier model (not shipped)
+851 good, 689 bad.
 
 | filter | 0.5% target | 1% target | default cut-off | AUC | failed |
 |---|---|---|---|---|---|
-| spamml, earlier model | **83.0%** (0.35%)<br>82.0 to 83.9 | **84.8%** (0.43%)<br>84.0 to 85.6 | **56.3%** (0.00%)<br>55.1 to 57.5 | 0.9978<br>0.9972 to 0.9983 | 0 |
-| Mailflare rules | **3.8%** (0.19%)<br>3.3 to 4.3 | **3.8%** (0.19%)<br>3.3 to 4.3 | **0.0%** (0.00%)<br>0.0 to 0.0 | 0.2591<br>0.2471 to 0.2719 | 0 |
-| Mailflare rules + spamml, earlier model | **59.1%** (0.00%)<br>57.8 to 60.5 | **59.1%** (0.00%)<br>57.8 to 60.5 | **2.7%** (0.00%)<br>2.3 to 3.1 | 0.9281<br>0.9241 to 0.9317 | 0 |
-| SpamAssassin, as installed | **34.0%** (0.75%)<br>32.6 to 35.6 | **36.0%** (1.23%)<br>34.6 to 37.6 | **13.4%** (0.00%)<br>12.1 to 15.0 | 0.7905<br>0.7837 to 0.7970 | 0 |
-| SpamAssassin + word learner | **88.6%** (0.16%)<br>87.6 to 89.4 | **99.4%** (0.91%)<br>99.3 to 99.6 | **30.2%** (0.00%)<br>28.8 to 31.7 | 0.9990<br>0.9986 to 0.9994 | 0 |
-| Rspamd, as installed | **14.6%** (0.46%)<br>13.7 to 15.4 | **15.2%** (0.62%)<br>14.3 to 16.0 | **60.6%** (38.08%)<br>59.3 to 62.1 | 0.6200<br>0.6016 to 0.6415 | 0 |
-| Rspamd, preparation rules off | **45.7%** (0.48%)<br>44.4 to 47.0 | **52.8%** (1.02%)<br>51.5 to 54.3 | **41.7%** (0.35%)<br>40.4 to 43.0 | 0.8459<br>0.8336 to 0.8578 | 0 |
-| Rspamd + word learner | **38.3%** (0.32%)<br>36.9 to 39.6 | **51.5%** (1.66%)<br>50.1 to 52.8 | **70.9%** (10.34%)<br>69.5 to 72.2 | 0.8575<br>0.8486 to 0.8683 | 0 |
-| Rspamd + word learner, preparation rules off | **72.3%** (0.70%)<br>71.0 to 73.6 | **76.2%** (1.29%)<br>74.9 to 77.5 | **50.7%** (0.05%)<br>49.4 to 52.2 | 0.9702<br>0.9666 to 0.9732 | 0 |
-| Bogofilter | **93.3%** (0.21%)<br>92.7 to 93.8 | **98.7%** (0.51%)<br>98.5 to 99.0 | **71.4%** (0.16%)<br>70.2 to 72.5 | 0.9988<br>0.9981 to 0.9993 | 0 |
-| RoBERTa spam | **11.7%** (0.13%)<br>10.7 to 12.8 | **16.6%** (0.48%)<br>15.4 to 17.9 | **47.2%** (4.26%)<br>45.6 to 48.8 | 0.7976<br>0.7859 to 0.8078 | 0 |
-| BERT-tiny Enron | **7.2%** (0.35%)<br>6.6 to 7.9 | **8.2%** (0.64%)<br>7.5 to 8.9 | **56.6%** (56.27%)<br>55.1 to 58.0 | 0.5332<br>0.5162 to 0.5463 | 0 |
+| spamml 0.4.0 | **94.5%** (0.12%)<br>92.6 to 96.2 | **96.4%** (0.47%)<br>94.8 to 97.7 | **85.2%** (0.00%)<br>82.3 to 88.0 | 0.9990 | 0 |
+| spamml 0.3.0 | **96.8%** (0.12%)<br>95.4 to 98.0 | **98.1%** (0.12%)<br>97.0 to 99.1 | **86.4%** (0.00%)<br>83.4 to 89.1 | 0.9995 | 0 |
+| Mailflare rules | **1.9%** (0.12%)<br>0.7 to 3.2 | **8.3%** (0.12%)<br>6.2 to 10.5 | **0.0%** (0.00%)<br>0.0 to 0.0 | 0.4998 | 0 |
+| Mailflare rules + spamml 0.4.0 | **91.6%** (0.00%)<br>89.3 to 93.6 | **96.5%** (0.71%)<br>95.0 to 97.8 | **85.2%** (0.00%)<br>82.3 to 88.0 | 0.9824 | 0 |
+| SpamAssassin, as installed | **15.5%** (0.00%)<br>12.9 to 18.4 | **20.0%** (0.00%)<br>17.0 to 23.0 | **13.6%** (0.00%)<br>11.1 to 16.4 | 0.8318 | 0 |
+| SpamAssassin + word learner | **87.8%** (0.00%)<br>85.2 to 90.2 | **89.8%** (0.00%)<br>87.4 to 92.2 | **40.2%** (0.00%)<br>36.3 to 44.0 | 0.9998 | 0 |
+| Rspamd, as installed | **5.2%** (2.82%)<br>3.7 to 7.0 | **7.3%** (5.76%)<br>5.4 to 9.3 | **18.0%** (39.84%)<br>15.1 to 21.1 | 0.3524 | 0 |
+| Rspamd, preparation rules off | **9.7%** (2.82%)<br>7.6 to 12.1 | **18.3%** (6.35%)<br>15.4 to 21.4 | **4.8%** (0.24%)<br>3.3 to 6.5 | 0.6782 | 0 |
+| Rspamd + word learner | **63.6%** (1.29%)<br>59.7 to 67.3 | **70.2%** (3.29%)<br>66.7 to 73.9 | **74.5%** (4.58%)<br>71.2 to 77.9 | 0.9207 | 0 |
+| Rspamd + word learner, preparation rules off | **83.2%** (1.18%)<br>80.1 to 86.0 | **87.7%** (3.41%)<br>85.1 to 90.1 | **42.8%** (0.00%)<br>39.1 to 46.6 | 0.9895 | 0 |
+| Bogofilter | **95.2%** (0.00%)<br>93.7 to 96.9 | **96.5%** (0.00%)<br>95.1 to 97.9 | **86.8%** (0.00%)<br>84.3 to 89.4 | 0.9998 | 0 |
+| RoBERTa spam | **28.3%** (0.00%)<br>24.7 to 32.1 | **43.8%** (0.12%)<br>39.8 to 47.8 | **81.3%** (1.41%)<br>78.3 to 84.2 | 0.9568 | 0 |
+| BERT-tiny Enron | **15.4%** (0.00%)<br>12.4 to 18.5 | **21.6%** (0.47%)<br>18.3 to 25.3 | **88.0%** (57.70%)<br>85.2 to 90.4 | 0.8326 | 0 |
 
-## Phishing only (grouped test)
+## Our own inboxes
 
-The phishing messages against all good mail. Ordinary spam is left out. Cut-offs are the same as above.
+679 good, 21 bad.
+
+| filter | 0.5% target | 1% target | default cut-off | AUC | failed |
+|---|---|---|---|---|---|
+| spamml 0.4.0 | **47.6%** (5.74%)<br>25.0 to 81.8 | **57.1%** (8.84%)<br>32.4 to 92.9 | **28.6%** (0.74%)<br>7.1 to 66.7 | 0.8102 | 0 |
+| spamml 0.3.0 | **90.5%** (86.16%)<br>70.0 to 100.0 | **100.0%** (88.66%)<br>100.0 to 100.0 | **81.0%** (64.51%)<br>50.0 to 100.0 | 0.6113 | 0 |
+| Mailflare rules | **9.5%** (7.95%)<br>0.0 to 26.1 | **9.5%** (23.56%)<br>0.0 to 26.1 | **0.0%** (0.00%)<br>0.0 to 0.0 | 0.4506 | 0 |
+| Mailflare rules + spamml 0.4.0 | **33.3%** (4.71%)<br>12.5 to 69.2 | **66.7%** (18.70%)<br>47.4 to 90.9 | **28.6%** (0.74%)<br>7.1 to 66.7 | 0.7679 | 0 |
+| SpamAssassin, as installed | **0.0%** (3.53%)<br>0.0 to 0.0 | **0.0%** (7.07%)<br>0.0 to 0.0 | **0.0%** (2.95%)<br>0.0 to 0.0 | 0.4315 | 0 |
+| SpamAssassin + word learner | **23.8%** (11.78%)<br>0.0 to 52.6 | **47.6%** (17.08%)<br>21.6 to 78.3 | **0.0%** (5.45%)<br>0.0 to 0.0 | 0.7094 | 0 |
+| Rspamd, as installed | **19.0%** (14.58%)<br>0.0 to 40.0 | **23.8%** (16.05%)<br>0.0 to 46.4 | **52.4%** (49.34%)<br>20.0 to 81.0 | 0.5207 | 0 |
+| Rspamd, preparation rules off | **4.8%** (11.78%)<br>0.0 to 11.5 | **47.6%** (21.35%)<br>14.3 to 80.8 | **0.0%** (6.33%)<br>0.0 to 0.0 | 0.5207 | 0 |
+| Rspamd + word learner | **57.1%** (27.98%)<br>23.5 to 87.5 | **81.0%** (47.13%)<br>54.5 to 96.3 | **81.0%** (48.16%)<br>54.5 to 96.3 | 0.7292 | 0 |
+| Rspamd + word learner, preparation rules off | **57.1%** (29.01%)<br>23.5 to 87.5 | **81.0%** (47.13%)<br>54.5 to 96.3 | **38.1%** (13.25%)<br>8.3 to 66.7 | 0.7283 | 0 |
+| Bogofilter | **71.4%** (27.10%)<br>36.3 to 90.9 | **71.4%** (35.05%)<br>36.3 to 90.9 | **52.4%** (10.01%)<br>8.3 to 76.0 | 0.7766 | 0 |
+| RoBERTa spam | **47.6%** (8.10%)<br>7.7 to 71.4 | **52.4%** (13.99%)<br>7.7 to 78.8 | **81.0%** (47.72%)<br>53.3 to 100.0 | 0.7848 | 0 |
+| BERT-tiny Enron | **9.5%** (3.24%)<br>0.0 to 21.1 | **14.3%** (6.33%)<br>0.0 to 29.7 | **85.7%** (76.88%)<br>62.5 to 100.0 | 0.5794 | 0 |
+
+## Shop mail
+
+Marketing mail: good mail only, so only false alarms are counted.
+
+277 good, 0 bad.
+
+| filter | 0.5% target | 1% target | default cut-off | AUC | failed |
+|---|---|---|---|---|---|
+| spamml 0.4.0 | **-** (0.72%) | **-** (2.53%) | **-** (0.00%) | - | 0 |
+| spamml 0.3.0 | **-** (68.95%) | **-** (80.87%) | **-** (13.72%) | - | 0 |
+| Mailflare rules | **-** (1.08%) | **-** (11.19%) | **-** (0.00%) | - | 0 |
+| Mailflare rules + spamml 0.4.0 | **-** (0.00%) | **-** (2.17%) | **-** (0.00%) | - | 0 |
+| SpamAssassin, as installed | **-** (0.00%) | **-** (0.00%) | **-** (0.00%) | - | 0 |
+| SpamAssassin + word learner | **-** (8.30%) | **-** (10.11%) | **-** (0.72%) | - | 0 |
+| Rspamd, as installed | **-** (0.36%) | **-** (0.36%) | **-** (12.27%) | - | 0 |
+| Rspamd, preparation rules off | **-** (0.36%) | **-** (0.72%) | **-** (0.00%) | - | 0 |
+| Rspamd + word learner | **-** (1.44%) | **-** (3.61%) | **-** (12.27%) | - | 0 |
+| Rspamd + word learner, preparation rules off | **-** (1.44%) | **-** (11.19%) | **-** (0.00%) | - | 0 |
+| Bogofilter | **-** (36.10%) | **-** (48.74%) | **-** (9.03%) | - | 0 |
+| RoBERTa spam | **-** (25.99%) | **-** (40.79%) | **-** (90.97%) | - | 0 |
+| BERT-tiny Enron | **-** (13.00%) | **-** (22.38%) | **-** (95.67%) | - | 0 |
+
+## PhishPLENS
+
+A public phishing and spam set, used for testing only.
+
+68 good, 191 bad.
+
+| filter | 0.5% target | 1% target | default cut-off | AUC | failed |
+|---|---|---|---|---|---|
+| spamml 0.4.0 | **68.6%** (16.18%)<br>61.6 to 75.0 | **77.0%** (22.06%)<br>70.6 to 82.6 | **52.4%** (1.47%)<br>44.8 to 59.5 | 0.8409 | 0 |
+| spamml 0.3.0 | **90.6%** (64.71%)<br>86.3 to 94.4 | **95.8%** (70.59%)<br>92.9 to 98.4 | **77.0%** (39.71%)<br>71.0 to 83.2 | 0.7346 | 0 |
+| Mailflare rules | **8.9%** (2.94%)<br>5.1 to 13.0 | **17.3%** (14.71%)<br>12.2 to 23.2 | **0.0%** (0.00%)<br>0.0 to 0.0 | 0.5269 | 0 |
+| Mailflare rules + spamml 0.4.0 | **62.8%** (10.29%)<br>55.2 to 69.7 | **80.1%** (27.94%)<br>74.1 to 85.8 | **52.4%** (1.47%)<br>44.8 to 59.5 | 0.8347 | 0 |
+| SpamAssassin, as installed | **10.5%** (1.47%)<br>6.2 to 15.3 | **15.7%** (1.47%)<br>10.5 to 21.0 | **8.9%** (1.47%)<br>4.9 to 13.4 | 0.6656 | 0 |
+| SpamAssassin + word learner | **49.7%** (17.65%)<br>42.8 to 56.9 | **56.0%** (17.65%)<br>48.7 to 63.2 | **25.7%** (4.41%)<br>19.6 to 32.3 | 0.7455 | 0 |
+| Rspamd, as installed | **9.9%** (8.82%)<br>5.9 to 14.0 | **11.0%** (8.82%)<br>6.9 to 15.5 | **36.6%** (26.47%)<br>30.2 to 43.0 | 0.5184 | 0 |
+| Rspamd, preparation rules off | **5.8%** (7.35%)<br>2.7 to 9.3 | **15.2%** (16.18%)<br>10.5 to 20.3 | **3.7%** (2.94%)<br>1.5 to 6.4 | 0.5184 | 0 |
+| Rspamd + word learner | **47.1%** (16.18%)<br>40.1 to 54.5 | **64.4%** (23.53%)<br>57.3 to 70.8 | **67.0%** (32.35%)<br>60.0 to 73.3 | 0.7300 | 0 |
+| Rspamd + word learner, preparation rules off | **50.8%** (16.18%)<br>43.4 to 57.9 | **64.4%** (25.00%)<br>57.3 to 70.8 | **15.2%** (4.41%)<br>10.4 to 20.3 | 0.7290 | 0 |
+| Bogofilter | **56.5%** (20.59%)<br>49.5 to 63.5 | **64.9%** (30.88%)<br>57.9 to 71.9 | **31.9%** (8.82%)<br>25.4 to 38.0 | 0.7113 | 0 |
+| RoBERTa spam | **20.9%** (5.88%)<br>15.2 to 26.7 | **26.7%** (10.29%)<br>20.3 to 33.2 | **60.7%** (41.18%)<br>53.1 to 67.5 | 0.6640 | 0 |
+| BERT-tiny Enron | **8.4%** (0.00%)<br>4.6 to 12.5 | **12.6%** (7.35%)<br>8.2 to 17.6 | **89.0%** (85.29%)<br>84.7 to 93.1 | 0.5740 | 0 |
+
+## Phishing only (old public test)
+
+17,170 good, 670 bad.
 
 | filter | 0.1% target | 0.5% target | 1% target | default cut-off | AUC | failed |
 |---|---|---|---|---|---|---|
-| DistilBERT phishing | **37.2%** (0.24%)<br>32.6 to 41.6 | **65.1%** (0.88%)<br>59.5 to 70.3 | **72.5%** (1.40%)<br>68.1 to 76.7 | **88.7%** (4.65%)<br>86.3 to 91.0 | 0.9782<br>0.9733 to 0.9823 | 0 |
-| spamml 0.1.0 | **94.1%** (0.15%)<br>92.2 to 95.8 | **97.9%** (0.53%)<br>96.8 to 98.9 | **98.3%** (1.05%)<br>97.3 to 99.2 | **88.5%** (0.06%)<br>85.7 to 91.2 | 0.9992<br>0.9985 to 0.9996 | 0 |
-| Mailflare rules | **9.7%** (0.05%)<br>7.2 to 12.3 | **11.4%** (0.11%)<br>8.8 to 14.3 | **13.1%** (0.48%)<br>10.4 to 16.1 | **0.0%** (0.00%)<br>0.0 to 0.0 | 0.5970<br>0.5682 to 0.6239 | 0 |
-| Mailflare rules + spamml | **89.7%** (0.09%)<br>87.0 to 92.2 | **89.7%** (0.09%)<br>87.0 to 92.2 | **98.3%** (1.03%)<br>97.3 to 99.2 | **9.4%** (0.00%)<br>7.0 to 12.1 | 0.9929<br>0.9891 to 0.9963 | 0 |
-| SpamAssassin, as installed | **32.4%** (0.06%)<br>28.0 to 36.8 | **55.6%** (0.28%)<br>51.7 to 59.5 | **65.1%** (0.61%)<br>61.1 to 68.7 | **45.4%** (0.18%)<br>40.7 to 50.0 | 0.8955<br>0.8784 to 0.9110 | 0 |
-| SpamAssassin + word learner | **75.5%** (0.11%)<br>71.8 to 78.6 | **89.0%** (0.49%)<br>86.4 to 91.5 | **95.2%** (1.01%)<br>93.4 to 97.0 | **72.0%** (0.08%)<br>68.2 to 75.6 | 0.9966<br>0.9938 to 0.9982 | 0 |
-| Rspamd, as installed | **8.6%** (0.05%)<br>5.1 to 13.1 | **18.5%** (0.54%)<br>13.6 to 24.3 | **25.6%** (0.99%)<br>20.7 to 31.8 | **52.0%** (23.63%)<br>47.3 to 57.0 | 0.5971<br>0.5532 to 0.6330 | 0 |
-| Rspamd, preparation rules off | **14.6%** (0.11%)<br>9.9 to 20.8 | **23.2%** (0.27%)<br>18.4 to 29.0 | **35.4%** (0.97%)<br>30.3 to 40.8 | **14.6%** (0.11%)<br>9.9 to 20.8 | 0.8106<br>0.7886 to 0.8322 | 0 |
-| Rspamd + word learner | **58.0%** (0.12%)<br>53.3 to 62.7 | **70.3%** (0.54%)<br>66.2 to 74.2 | **73.9%** (1.09%)<br>69.8 to 77.7 | **79.9%** (5.28%)<br>76.3 to 83.2 | 0.9248<br>0.9087 to 0.9394 | 0 |
-| Rspamd + word learner, preparation rules off | **78.0%** (0.14%)<br>74.4 to 81.4 | **86.1%** (0.43%)<br>82.8 to 88.9 | **90.0%** (0.90%)<br>87.3 to 92.5 | **59.6%** (0.04%)<br>55.2 to 64.1 | 0.9942<br>0.9924 to 0.9956 | 0 |
-| Bogofilter | **74.8%** (0.14%)<br>71.1 to 78.4 | **92.0%** (0.49%)<br>89.7 to 94.1 | **94.6%** (0.99%)<br>92.7 to 96.3 | **78.9%** (0.30%)<br>75.5 to 82.0 | 0.9980<br>0.9974 to 0.9985 | 0 |
-| RoBERTa spam | **28.0%** (0.07%)<br>23.8 to 32.1 | **49.0%** (0.46%)<br>44.0 to 53.6 | **57.6%** (1.06%)<br>53.5 to 61.8 | **84.5%** (7.42%)<br>81.5 to 87.2 | 0.9615<br>0.9536 to 0.9680 | 0 |
-| BERT-tiny Enron | **16.6%** (0.21%)<br>13.6 to 19.7 | **23.9%** (0.55%)<br>20.4 to 27.7 | **32.0%** (0.91%)<br>27.6 to 36.0 | **93.2%** (32.97%)<br>91.2 to 95.1 | 0.9016<br>0.8892 to 0.9115 | 0 |
+| DistilBERT phishing | **39.3%** (0.23%)<br>34.4 to 43.9 | **66.9%** (0.86%)<br>61.0 to 72.4 | **76.6%** (1.48%)<br>72.6 to 80.7 | **89.3%** (4.36%)<br>86.9 to 91.6 | 0.9789 | 0 |
+| spamml 0.4.0 | **95.4%** (0.26%)<br>93.5 to 97.0 | **97.6%** (0.71%)<br>96.4 to 98.7 | **99.0%** (1.34%)<br>98.2 to 99.7 | **93.3%** (0.10%)<br>91.1 to 95.2 | 0.9992 | 0 |
+| spamml 0.3.0 | **94.8%** (0.15%)<br>92.9 to 96.4 | **98.4%** (0.66%)<br>97.2 to 99.3 | **98.8%** (1.31%)<br>97.9 to 99.6 | **89.3%** (0.06%)<br>86.2 to 91.7 | 0.9992 | 0 |
+| Mailflare rules | **9.0%** (0.05%)<br>6.5 to 11.6 | **10.6%** (0.10%)<br>7.9 to 13.4 | **12.1%** (0.58%)<br>9.4 to 14.9 | **0.0%** (0.00%)<br>0.0 to 0.0 | 0.5960 | 0 |
+| Mailflare rules + spamml 0.4.0 | **93.7%** (0.10%)<br>91.6 to 95.6 | **96.4%** (0.33%)<br>94.9 to 97.8 | **98.1%** (1.15%)<br>97.0 to 99.1 | **93.3%** (0.10%)<br>91.1 to 95.2 | 0.9896 | 0 |
+| SpamAssassin, as installed | **35.5%** (0.10%)<br>31.0 to 40.1 | **52.2%** (0.24%)<br>48.2 to 56.6 | **60.4%** (0.53%)<br>56.3 to 64.6 | **47.6%** (0.20%)<br>42.6 to 52.9 | 0.9016 | 0 |
+| SpamAssassin + word learner | **74.9%** (0.15%)<br>71.1 to 78.6 | **88.5%** (0.45%)<br>86.1 to 91.1 | **92.4%** (0.73%)<br>90.2 to 94.5 | **73.9%** (0.12%)<br>70.0 to 77.5 | 0.9958 | 0 |
+| Rspamd, as installed | **8.8%** (0.05%)<br>5.3 to 13.4 | **18.8%** (0.51%)<br>14.0 to 24.6 | **26.1%** (0.91%)<br>20.9 to 31.8 | **52.8%** (22.66%)<br>48.0 to 57.6 | 0.6049 | 0 |
+| Rspamd, preparation rules off | **14.2%** (0.10%)<br>9.4 to 20.4 | **23.0%** (0.27%)<br>18.3 to 29.1 | **36.3%** (1.07%)<br>31.3 to 42.0 | **14.2%** (0.10%)<br>9.4 to 20.4 | 0.8179 | 0 |
+| Rspamd + word learner | **62.5%** (0.08%)<br>58.0 to 67.5 | **72.8%** (0.61%)<br>68.8 to 76.9 | **78.7%** (1.14%)<br>74.9 to 82.1 | **83.6%** (4.24%)<br>80.3 to 86.8 | 0.9453 | 0 |
+| Rspamd + word learner, preparation rules off | **83.4%** (0.13%)<br>80.1 to 86.5 | **90.1%** (0.43%)<br>87.5 to 92.3 | **91.9%** (0.98%)<br>89.8 to 94.0 | **58.4%** (0.03%)<br>53.7 to 63.0 | 0.9965 | 0 |
+| Bogofilter | **71.9%** (0.13%)<br>66.3 to 77.1 | **93.1%** (0.62%)<br>91.0 to 95.1 | **95.7%** (1.15%)<br>93.9 to 97.2 | **79.3%** (0.34%)<br>74.6 to 83.5 | 0.9980 | 0 |
+| RoBERTa spam | **28.8%** (0.06%)<br>24.1 to 33.3 | **51.6%** (0.49%)<br>46.7 to 56.7 | **60.4%** (1.22%)<br>56.1 to 64.7 | **84.5%** (7.12%)<br>81.5 to 87.2 | 0.9635 | 0 |
+| BERT-tiny Enron | **17.6%** (0.20%)<br>14.2 to 21.2 | **25.4%** (0.54%)<br>21.5 to 29.6 | **34.2%** (1.01%)<br>29.4 to 39.3 | **93.0%** (32.87%)<br>90.8 to 95.0 | 0.9029 | 0 |
 
-## Raw originals against rebuilt messages (grouped test)
+## Hand-written ordinary mail (lower is better)
 
-The AI models and spamml get the same input either way; the difference for them is only which sources fall in each column.
-
-**Default cut-off**: caught (good wrongly flagged)
-
-| filter | raw, with Received (2,638 unwanted, 1,560 good) | raw, archive export (886 unwanted, 709 good) | rebuilt (10,739 unwanted, 14,576 good) |
-|---|---|---|---|
-| spamml 0.1.0 | 90.8% (0.00%) | 94.4% (0.00%) | 77.2% (0.07%) |
-| Mailflare rules | 0.0% (0.00%) | 0.0% (0.00%) | 0.0% (0.00%) |
-| Mailflare rules + spamml | 3.1% (0.00%) | 0.9% (0.00%) | 0.2% (0.00%) |
-| SpamAssassin, as installed | 34.2% (0.96%) | 12.5% (0.00%) | 6.9% (0.11%) |
-| SpamAssassin + word learner | 72.5% (0.26%) | 50.6% (0.00%) | 27.6% (0.06%) |
-| Rspamd, as installed | 47.1% (23.21%) | 58.0% (5.92%) | 25.6% (24.53%) |
-| Rspamd + word learner | 76.5% (4.94%) | 86.0% (0.56%) | 82.9% (5.54%) |
-| Bogofilter | 83.1% (0.19%) | 83.6% (0.00%) | 78.7% (0.32%) |
-| RoBERTa spam | 85.9% (6.47%) | 90.5% (0.85%) | 91.7% (7.84%) |
-| BERT-tiny Enron | 92.3% (54.55%) | 93.8% (37.94%) | 96.6% (30.42%) |
-
-**0.5% target cut-off**: caught (good wrongly flagged)
-
-| filter | raw, with Received (2,638 unwanted, 1,560 good) | raw, archive export (886 unwanted, 709 good) | rebuilt (10,739 unwanted, 14,576 good) |
-|---|---|---|---|
-| spamml 0.1.0 | 97.8% (0.51%) | 98.9% (0.00%) | 96.0% (0.56%) |
-| Mailflare rules | 4.5% (0.51%) | 1.2% (0.00%) | 0.3% (0.08%) |
-| Mailflare rules + spamml | 92.5% (0.13%) | 94.8% (0.00%) | 77.7% (0.09%) |
-| SpamAssassin, as installed | 45.3% (1.22%) | 18.8% (0.00%) | 9.5% (0.20%) |
-| SpamAssassin + word learner | 92.3% (1.22%) | 93.5% (0.00%) | 83.1% (0.43%) |
-| Rspamd, as installed | 21.8% (4.17%) | 43.2% (0.00%) | 1.2% (0.18%) |
-| Rspamd + word learner | 59.7% (0.96%) | 76.6% (0.14%) | 71.3% (0.51%) |
-| Bogofilter | 92.7% (0.19%) | 94.5% (0.00%) | 91.2% (0.54%) |
-| RoBERTa spam | 43.6% (0.64%) | 36.5% (0.14%) | 70.8% (0.45%) |
-| BERT-tiny Enron | 14.7% (0.71%) | 24.5% (0.42%) | 37.2% (0.54%) |
-
-## Mailflare's own spam cut-offs
-
-| set | filter | 55 (strict, the default) | 70 (normal) | 85 (relaxed) |
-|---|---|---|---|---|
-| grouped | Mailflare rules | **0.0%** (0.00%) | **0.0%** (0.00%) | **0.0%** (0.00%) |
-| grouped | Mailflare rules + spamml | **0.8%** (0.00%) | **0.0%** (0.00%) | **0.0%** (0.00%) |
-| newest | Mailflare rules | **0.0%** (0.00%) | **0.0%** (0.00%) | **0.0%** (0.00%) |
-| newest | Mailflare rules + spamml | **1.0%** (0.00%) | **0.0%** (0.00%) | **0.0%** (0.00%) |
-| time (model A) | Mailflare rules | **0.0%** (0.00%) | **0.0%** (0.00%) | **0.0%** (0.00%) |
-| time (model A) | Mailflare rules + spamml | **2.7%** (0.00%) | **0.1%** (0.00%) | **0.0%** (0.00%) |
-
-## Rspamd's two levels
-
-| set | filter | add header, 6 (default) | reject, 15 |
-|---|---|---|---|
-| grouped | Rspamd, as installed | **31.6%** (23.63%) | **0.5%** (0.00%) |
-| grouped | Rspamd + word learner | **81.9%** (5.28%) | **2.3%** (0.00%) |
-| newest | Rspamd, as installed | **19.1%** (59.75%) | **0.2%** (0.00%) |
-| newest | Rspamd + word learner | **55.7%** (18.22%) | **1.2%** (0.14%) |
-| time (model A) | Rspamd, as installed | **60.6%** (38.08%) | **0.6%** (0.00%) |
-| time (model A) | Rspamd + word learner | **70.9%** (10.34%) | **2.7%** (0.00%) |
-
-## By source (grouped test, 0.5% target)
-
-**Unwanted mail caught**
-
-| source | messages | spamml 0.1.0 | Mailflare rules | Mailflare rules + spamml | SpamAssassin, as installed | SpamAssassin + word learner | Rspamd, as installed | Rspamd + word learner | Bogofilter | RoBERTa spam | BERT-tiny Enron |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| ceas08 | 2122 | 98.4% | 0.0% | 86.9% | 1.5% | 87.0% | 0.0% | 73.2% | 97.9% | 86.9% | 33.7% |
-| enron | 1654 | 96.3% | 0.1% | 83.1% | 13.2% | 83.4% | 0.2% | 78.7% | 89.2% | 94.2% | 50.4% |
-| ling | 67 | 91.0% | 0.0% | 68.7% | 6.0% | 53.7% | 0.0% | 74.6% | 71.6% | 67.2% | 19.4% |
-| nazario | 368 | 97.8% | 18.2% | 94.6% | 37.0% | 84.5% | 20.1% | 50.3% | 93.5% | 14.9% | 0.8% |
-| nazario_csv | 32 | 93.8% | 21.9% | 50.0% | 3.1% | 50.0% | 6.2% | 46.9% | 59.4% | 25.0% | 0.0% |
-| nigerian | 310 | 98.4% | 2.3% | 88.1% | 83.2% | 98.4% | 17.7% | 96.5% | 93.5% | 91.9% | 53.9% |
-| spamassassin | 194 | 93.8% | 3.1% | 78.4% | 69.1% | 94.3% | 31.4% | 70.1% | 83.0% | 79.4% | 29.9% |
-| spamassassin_csv | 83 | 88.0% | 0.0% | 55.4% | 3.6% | 67.5% | 2.4% | 75.9% | 79.5% | 74.7% | 8.4% |
-| trec05 | 2889 | 94.6% | 0.6% | 74.0% | 13.3% | 83.6% | 1.6% | 68.2% | 91.9% | 59.3% | 34.7% |
-| trec06 | 389 | 94.3% | 0.3% | 66.6% | 6.7% | 73.3% | 3.3% | 56.0% | 87.9% | 48.6% | 22.9% |
-| trec07 | 3193 | 95.8% | 0.1% | 73.4% | 3.0% | 80.9% | 0.3% | 68.4% | 88.5% | 59.6% | 36.7% |
-| untroubled | 2962 | 98.3% | 1.9% | 93.9% | 36.8% | 93.5% | 27.8% | 65.2% | 93.8% | 42.7% | 18.3% |
-
-**Good mail wrongly flagged**
-
-| source | messages | spamml 0.1.0 | Mailflare rules | Mailflare rules + spamml | SpamAssassin, as installed | SpamAssassin + word learner | Rspamd, as installed | Rspamd + word learner | Bogofilter | RoBERTa spam | BERT-tiny Enron |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| apache | 451 | 0.00% | 1.33% | 0.00% | 0.00% | 0.00% | 12.86% | 2.00% | 0.00% | 0.22% | 0.67% |
-| ceas08 | 2499 | 0.40% | 0.20% | 0.04% | 0.32% | 1.00% | 0.44% | 0.44% | 0.16% | 1.16% | 0.72% |
-| enron | 1897 | 0.84% | 0.00% | 0.05% | 0.26% | 0.58% | 0.11% | 1.21% | 2.48% | 0.00% | 0.11% |
-| gnu | 510 | 0.00% | 0.00% | 0.00% | 0.00% | 0.00% | 0.59% | 0.00% | 0.00% | 0.00% | 0.00% |
-| ling | 373 | 0.80% | 0.27% | 0.27% | 0.00% | 0.54% | 0.00% | 4.29% | 0.54% | 2.14% | 0.00% |
-| python | 690 | 0.00% | 0.00% | 0.00% | 0.00% | 0.00% | 0.00% | 0.14% | 0.00% | 0.14% | 0.43% |
-| spamassassin | 618 | 1.29% | 0.32% | 0.32% | 3.07% | 3.07% | 0.65% | 0.97% | 0.49% | 1.46% | 1.29% |
-| spamassassin_csv | 155 | 0.00% | 0.65% | 0.00% | 0.00% | 0.00% | 0.00% | 0.00% | 0.00% | 0.00% | 1.29% |
-| trec05 | 4140 | 0.68% | 0.05% | 0.10% | 0.31% | 0.34% | 0.10% | 0.12% | 0.19% | 0.24% | 0.00% |
-| trec06 | 1977 | 0.35% | 0.00% | 0.10% | 0.00% | 0.15% | 0.00% | 0.56% | 0.56% | 0.35% | 0.20% |
-| trec07 | 3535 | 0.51% | 0.06% | 0.11% | 0.08% | 0.23% | 0.25% | 0.25% | 0.20% | 0.34% | 1.50% |
-
-## By language (grouped test, 0.5% target)
-
-Language is guessed from the text. Unwanted mail in other languages is rare here.
-
-**Unwanted mail caught**
-
-| lang | messages | spamml 0.1.0 | Mailflare rules | Mailflare rules + spamml | SpamAssassin, as installed | SpamAssassin + word learner | Rspamd, as installed | Rspamd + word learner | Bogofilter | RoBERTa spam | BERT-tiny Enron |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| de | 46 | 87.0% | 4.3% | 67.4% | 30.4% | 65.2% | 21.7% | 45.7% | 43.5% | 47.8% | 0.0% |
-| en | 11309 | 96.7% | 1.1% | 82.1% | 18.7% | 86.6% | 8.5% | 72.2% | 92.7% | 65.6% | 35.5% |
-| es | 70 | 88.6% | 4.3% | 71.4% | 10.0% | 50.0% | 7.1% | 50.0% | 48.6% | 70.0% | 1.4% |
-| fr | 38 | 92.1% | 2.6% | 73.7% | 23.7% | 73.7% | 2.6% | 71.1% | 68.4% | 81.6% | 0.0% |
-| ja | 42 | 97.6% | 19.0% | 90.5% | 35.7% | 100.0% | 14.3% | 90.5% | 97.6% | 2.4% | 0.0% |
-| other | 2458 | 96.3% | 0.9% | 80.3% | 5.7% | 81.1% | 2.6% | 57.8% | 89.9% | 59.6% | 23.6% |
-| pt | 108 | 95.4% | 2.8% | 75.9% | 7.4% | 78.7% | 5.6% | 64.8% | 80.6% | 66.7% | 6.5% |
-| ru | 36 | 91.7% | 2.8% | 63.9% | 11.1% | 91.7% | 5.6% | 50.0% | 91.7% | 0.0% | 0.0% |
-| zh | 116 | 97.4% | 3.4% | 69.0% | 31.0% | 94.0% | 24.1% | 69.0% | 97.4% | 2.6% | 0.0% |
-
-**Good mail wrongly flagged**
-
-| lang | messages | spamml 0.1.0 | Mailflare rules | Mailflare rules + spamml | SpamAssassin, as installed | SpamAssassin + word learner | Rspamd, as installed | Rspamd + word learner | Bogofilter | RoBERTa spam | BERT-tiny Enron |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| en | 15027 | 0.53% | 0.11% | 0.09% | 0.29% | 0.49% | 0.50% | 0.49% | 0.48% | 0.33% | 0.58% |
-| other | 1701 | 0.53% | 0.12% | 0.06% | 0.29% | 0.47% | 0.88% | 0.94% | 0.59% | 1.06% | 0.29% |
-| pt | 68 | 0.00% | 0.00% | 0.00% | 0.00% | 1.47% | 0.00% | 0.00% | 0.00% | 2.94% | 0.00% |
-
-## Hand-written ordinary mail
-
-59 invented but ordinary messages (receipts, sign-in codes, notices). The number is how many each filter flags; lower is better. spamml's authors knew the kinds of mail it had flagged before, so this set is not fully blind for it.
+59 invented but ordinary messages (receipts, sign-in codes, notices).
 
 | filter | default cut-off | 0.5% target cut-off |
 |---|---|---|
-| spamml 0.1.0 | 3 of 59 | 21 of 59 |
+| spamml 0.4.0 | 0 of 59 | 8 of 59 |
+| spamml 0.3.0 | 3 of 59 | 21 of 59 |
 | Mailflare rules | 0 of 59 | 0 of 59 |
-| Mailflare rules + spamml | 0 of 59 | 3 of 59 |
+| Mailflare rules + spamml 0.4.0 | 0 of 59 | 4 of 59 |
 | SpamAssassin, as installed | 0 of 59 | 0 of 59 |
-| SpamAssassin + word learner | 1 of 59 | 8 of 59 |
+| SpamAssassin + word learner | 2 of 59 | 9 of 59 |
 | Rspamd, as installed | 3 of 59 | 0 of 59 |
-| Rspamd + word learner | 6 of 59 | 2 of 59 |
-| Bogofilter | 25 of 59 | 34 of 59 |
-| RoBERTa spam | 31 of 59 | 10 of 59 |
+| Rspamd, preparation rules off | 0 of 59 | 0 of 59 |
+| Rspamd + word learner | 4 of 59 | 1 of 59 |
+| Rspamd + word learner, preparation rules off | 0 of 59 | 2 of 59 |
+| Bogofilter | 19 of 59 | 27 of 59 |
+| RoBERTa spam | 31 of 59 | 11 of 59 |
 | BERT-tiny Enron | 45 of 59 | 2 of 59 |
 | DistilBERT phishing | 32 of 59 | 6 of 59 |
 
 ## Speed and memory
 
-One filter at a time on an Apple M1 laptop with 8 GB, the same 1,000 grouped-test messages, after warm-up (SpamAssassin and Rspamd: once the daemon answered, with no warm-up messages). Other system programs were running (load about 4 to 5), so treat times as rough.
-
-- spamml and Mailflare rules: Node 26, one core. Rules times include their database lookups.
-- Bogofilter: a new process per message, as it is normally run.
-- AI models: Python 3.12, PyTorch 2.16 on the CPU with 4 threads, one message at a time.
-- SpamAssassin and Rspamd: daemon mode inside a Linux virtual machine (Docker), one request at a time, container start not counted. "Start-up" is how long the daemon took to be ready.
-
-| filter | median ms | 90% under | 95% under | start-up | peak memory |
+| filter | median ms | 90% under | 95% under | start-up ms | peak MB |
 |---|---|---|---|---|---|
-| spamml 0.1.0 | 0.22 | 0.65 | 0.93 | 133 ms | 273 MB |
-| Mailflare rules | 0.42 | 0.64 | 0.80 | - | 231 MB |
-| Mailflare rules + spamml | 0.69 | 1.33 | 1.74 | - | 296 MB |
-| SpamAssassin, as installed | 36.68 | 99.56 | 142.22 | 1091 ms | 271 MB |
-| SpamAssassin + word learner | 41.06 | 108.17 | 155.38 | 1021 ms | 276 MB |
-| Rspamd, as installed | 1.32 | 3.44 | 5.36 | 1172 ms | 243 MB |
-| Rspamd + word learner | 2.22 | 5.73 | 8.77 | 1163 ms | 600 MB |
-| Bogofilter | 6.23 | 11.52 | 15.28 | - | 175 MB |
-| RoBERTa spam | 96.99 | 173.98 | 179.27 | 4714 ms | 801 MB |
-| BERT-tiny Enron | 4.23 | 11.76 | 15.94 | 3518 ms | 401 MB |
-| DistilBERT phishing | 45.67 | 86.69 | 92.16 | 4890 ms | 634 MB |
+| spamml 0.3.0 | 0.242 | 0.936 | 1.745 | 40 | 194 |
+| spamml 0.4.0 | 0.268 | 0.973 | 1.816 | 32 | 207 |
+| Mailflare rules | 0.396 | 0.59 | 0.716 | - | 168 |
+| Mailflare rules + spamml 0.4.0 | 0.713 | 1.571 | 2.562 | - | 212 |
+| Bogofilter | 5.072 | 7.922 | 10.078 | - | 179 |
+| RoBERTa spam | 70.879 | 132.18 | 133.245 | 6830 | 1103 |
+| BERT-tiny Enron | 1.53 | 3.382 | 3.826 | 3205 | 450 |
+| DistilBERT phishing | 34.899 | 68.082 | 68.658 | 3160 | 677 |
+| SpamAssassin, as installed | 32.434 | 80.889 | 113.966 | 797 | 261 |
+| SpamAssassin + word learner | 35.652 | 87.358 | 122.53 | 729 | 267 |
+| Rspamd, as installed | 1.213 | 2.488 | 3.727 | 1132 | 228 |
+| Rspamd + word learner | 1.648 | 4.111 | 5.168 | 1101 | 592 |
 
-Accuracy runs for the AI models used the laptop's graphics chip. On 200 messages per model the processor gave the same decisions (scores within 0.00003). One model's weight file crashes PyTorch on the processor unless the weights are copied after loading; the benchmark copies them.
+## Speed and memory: how
+
+One filter at a time on an Apple M1 laptop with 8 GB, the same 1,000 old-test messages, after warm-up (SpamAssassin and Rspamd: once the daemon answered). Other programs were running (load about 2 to 4), so treat times as rough. Node 24.5; Bogofilter as a new process per message; AI models on the processor with 4 threads (Python 3.12, PyTorch 2.16); SpamAssassin and Rspamd in daemon mode inside a Linux virtual machine (Docker). Accuracy runs for the AI models used the laptop's graphics chip.
 
 ## Not covered
 
@@ -315,16 +272,4 @@ Accuracy runs for the AI models used the laptop's graphics chip. On 200 messages
 
 ## How to repeat
 
-The benchmark code and saved scores are kept with the training project and are not part of this repository yet. The test mail cannot be redistributed. In the benchmark folder:
-
-```
-node prepare.mjs && python check_leakage.py && node raw_extract.mjs
-node score_spamml.mjs b && node score_spamml.mjs a && python check_reproduce.py
-sh train_bogo.sh && node score_bogo.mjs b && node score_bogo.mjs a
-node score_rules.mjs b && node score_rules.mjs a
-python download_models.py && sh score_ai.sh
-docker buildx build --load -t spamml-bench-sa docker/sa && docker buildx build --load -t spamml-bench-rspamd docker/rspamd
-sh run_all_docker.sh
-python check_device.py && python speed.py
-python report.py --write <library folder>   # rebuilds every table from the saved scores
-```
+The benchmark code and saved scores are kept with the training project and are not part of this repository. The test mail cannot be redistributed.

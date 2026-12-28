@@ -2,8 +2,16 @@
 // Tree packing follows webxtract (MIT, Copyright (c) 2026 Tae Kim), extended with
 // full-precision thresholds and a direction for missing values.
 
+// A plain loop: `Uint8Array.from` with a callback takes over ten times as long on a model this size.
+function unpackBase64(text) {
+	const binary = atob(text);
+	const bytes = new Uint8Array(binary.length);
+	for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+	return bytes;
+}
+
 export function load(header, blob) {
-	const bytes = Uint8Array.from(atob(blob), (c) => c.charCodeAt(0));
+	const bytes = unpackBase64(blob);
 	const view = new DataView(bytes.buffer);
 	const words = new Int8Array(bytes.buffer, 0, header.slots);
 	const kind = new Int8Array(bytes.buffer, header.slots, header.slots);

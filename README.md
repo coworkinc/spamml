@@ -9,8 +9,16 @@ A small spam and phishing model for email. You give it a message, it gives back 
 ## Install
 
 ```bash
-npm install github:coworkinc/spamml#v0.3.0
+npm install github:coworkinc/spamml#v0.4.0
 ```
+
+**Changed in 0.4.0**
+
+- New model, trained on real mail only, in English only. Far fewer false alarms, but it misses much modern phishing. **Do not rely on it alone.** See [Measured results](#measured-results).
+- The cut-off `threshold` is about 0.975 (was 0.992). If you compare `probability` to your own number, check it again.
+- Hidden text is no longer read as wording.
+- `reasons` now come from a probability of 0.5 up, also for mail that is not flagged.
+- New: `category` (on request) and `fingerprint(email)`.
 
 ## Use
 
@@ -30,6 +38,10 @@ if (result.flagged) console.log(result.kind, result.reasons);
 ```
 
 Every field is optional. Only the first 200,000 characters of HTML and 60,000 of text are read.
+
+Text a reader cannot see (`display: none`, a tiny font, a zero-size box and the like) is not read as wording. Visible padding can still water a message down.
+
+`fingerprint(email)` returns up to 128 numbers that sketch the visible wording, so an app can tell that two messages are much alike.
 
 ## Trusted senders
 
@@ -53,7 +65,18 @@ const result = score({
 - A domain in `trustedSenders` also covers what is under it. Do not put public mail domains such as `gmail.com` there.
 - `isTrustedSender(address)` tells you whether an address is on the built-in list.
 
-Changed in 0.3.0: listed senders are trusted by default. 0.2.0 needed `senderVerified: true`; 0.1.0 had no list.
+Changed in 0.3.0: listed senders are trusted by default.
+
+## Category
+
+```js
+const result = score(email, { category: true });
+result.category; // "promotions", "updates" or "personal"
+```
+
+Only mail that is not flagged gets a category, and only when asked. It also carries `categoryProbability`, 0 to 1. A message with no wording gets neither.
+
+On 956 English emails the category model did not train on, it was right for 88%: it found 94% of promotions, 82% of personal and 77% of updates. The labels it learned from are a first draft made by rules, not checked by hand, and most of the good mail comes from a few inboxes. Treat the category as a hint.
 
 ## Result
 
@@ -62,54 +85,59 @@ Changed in 0.3.0: listed senders are trusted by default. 0.2.0 needed `senderVer
 | `probability` | 0 to 1: the chance that the message is unwanted |
 | `flagged` | `true` when `probability` is at or above `threshold` |
 | `kind` | `"ham"` (not flagged), `"spam"` or `"phishing"` |
-| `reasons` | Short plain reasons, at most 6, only when flagged. They can quote a few words from the message |
-| `threshold` | The cut-off, about 0.992. Also exported on its own |
+| `reasons` | Short plain reasons, at most 6, when `probability` is 0.5 or more (also when not flagged). They can quote a few words from the message |
+| `threshold` | The cut-off, about 0.975. Also exported on its own |
 | `trusted` | Only present, as `true`, for a sender on a trusted list |
 
-The probability is true for the test mix (about 1 message in 3 unwanted). In a mailbox with less spam, the real chance is lower than the number says.
+The probability is true for the test mix (about 1 message in 4 unwanted). In a mailbox with less spam, the real chance is lower than the number says.
 
 Use it as one signal. Do not reject or delete mail on this score alone.
 
 ## Measured results
 
-These numbers are for the model alone, without trusted senders.
+The model alone, without trusted senders.
 
-"Caught" is the share of unwanted mail that was flagged. "Flagged" for good mail means false alarms.
+| Test (each model at its own cut-off) | 0.3.0 | 0.4.0 |
+|---|---|---|
+| **Better:** false alarms and ordinary mail |  |  |
+| Our own inboxes: good mail wrongly flagged | 438 of 679 | 5 of 679 |
+| Shop mail: good mail wrongly flagged | 38 of 277 | 0 of 277 |
+| PhishPLENS: good mail wrongly flagged | 27 of 68 | 1 of 68 |
+| Hand-written ordinary service mail flagged | 3 of 59 | 0 of 59 |
+| Old public test: unwanted mail caught | 81.0% | 88.7% |
+| Old public test, phishing only: caught | 89.3% | 93.3% |
+| **Worse:** modern phishing and spam |  |  |
+| Hand-written phishing caught | 35 of 48 | 8 of 48 |
+| PhishPLENS: unwanted mail caught | 147 of 191 | 100 of 191 |
+| Our own inboxes: unwanted mail caught | 17 of 21 | 6 of 21 |
+| Newest public mail (2025 and 2026): caught | 86.4% | 85.2% |
+| Old public test: good mail wrongly flagged | 0.06% | 0.10% |
 
-| Test | Result | Target | |
-| --- | --- | --- | --- |
-| Public test set, cut set so 0.1% of good mail is flagged: caught | 87.19% | at least 95% | **missed** |
-| Same set at the shipped cut: good mail flagged / caught | 0.06% / 80.57% | at most 0.1% flagged | met |
-| 59 hand-written ordinary service emails: flagged | 3 of 59 | at most 1 | **missed** |
-| Mail newer than the training data (an earlier model trained without it): caught at 0.5% flagged | 84.66% | at least 85% | **missed** |
-| Newest three months, spam only: caught | 85.90% of 766 (0 of 1,065 good flagged) | at least 85% | met |
-
-On the third row: the three were an invoice notice, a Japanese order confirmation and a "Verify your email" message.
-
-At the shipped cut, the same earlier model caught only 55.98% of the newer mail.
-
-Sources left out of training entirely are much harder: from 54% to 93% of unwanted mail caught (at the cut used for each run), and up to 1.9% of good mail flagged. The exception: on one set of AI-written mail, 38.66% of the good mail was flagged.
+- **In short:** 0.4.0 raises far fewer false alarms than 0.3.0 and misses much modern phishing.
+- The test mail was used before, for earlier versions, so it is not fresh. The inbox, shop, PhishPLENS and hand-written sets are small: read them as rough.
+- The newest public mail is from the same time and sources as part of the training mail (look-alikes left out).
+- The 0.3.0 column is its model with 0.4.0's text reading. The published 0.3.0 build gives nearly the same counts ([BENCHMARKS.md](BENCHMARKS.md)).
+- Earlier results for newer mail than the training data, and for sources left out of training, were for older models and were not measured again.
 
 ## Weak spots
 
-- **Receipts, sign-in codes and notices** rest mostly on made-up training mail and cannot be checked against public data.
-- **The good mail in training is mostly mailing lists and office mail from about 2000.** Expect more false alarms on real personal and shop mail than the table shows.
-- **Labels in the public data are imperfect.** Some "good" mail there is plainly spam.
-- **Recent phishing** is thinly covered.
-- **Newest-mail numbers** come almost entirely from one spam source.
-- **Languages:** mostly English. Other languages rest largely on made-up mail.
+- **Modern phishing.** Much of it gets through.
+- **Languages:** only English is trained. Other languages are weaker and hardly tested: of 24 hand-written phishing emails in other languages, 0.4.0 caught 1 (0.3.0: 15).
+- **The good mail in training is mostly mailing lists and old office mail.** Only about 3 in 100 are personal, shop or modern inbox mail. Your false alarms may differ.
+- **Receipts, sign-in codes and notices** are no longer trained on made-up examples, and the real mail used has little of this kind that can be checked.
+- **Labels in the public data are imperfect.**
 - **Image-only mail** gives it very little to read.
 - **Attackers adapt.** It needs retraining with newer mail from time to time.
 
 ## Size and speed
 
-- Package code: one 2.6 MB file (849 KB gzipped). The package also carries the source and tests.
-- The weights load on the first message, which is the slow one (slowest seen: 116 ms).
-- After that: median 0.25 ms per message, 95th percentile 0.94 ms (Node, one laptop).
+- Package code: one 2.7 MB file (908 KB gzipped). The package also carries the source and tests.
+- The weights load on the first message, so that one is slower (about 32 ms, loading the file included).
+- After that: median 0.27 ms per message, 95th percentile 1.8 ms (Node, Apple M1 laptop).
 
 ## How it was made
 
-A word model (hashed words, word pairs and four-letter pieces) and a set of boosted decision trees over 70 hand-built facts such as link and sender checks. A second small word model tells spam from phishing. Training used about 290,000 messages, about 9% of them made up. The package holds only hashed weights, tree numbers and feature names: no message text or addresses.
+A word model (hashed words, word pairs and four-letter pieces) and a set of boosted decision trees over 70 hand-built facts such as link and sender checks. A second small word model tells spam from phishing. Training used 256,165 real English emails, 85,765 of them unwanted. No made-up mail. The package holds only hashed weights, tree numbers and feature names: no message text or addresses.
 
 ## Credits
 
@@ -122,10 +150,12 @@ Training data:
 | Bruce Guenter's spam archive, untroubled.org | free use, credit asked |
 | Jose Nazario's phishing corpus, monkey.org | CC BY 4.0 |
 | Enron email dataset, CMU | public research dataset |
-| Public list archives: Apache, Python, GNU, Debian, Fedora, OpenStack, oVirt, freedesktop, Ubuntu, OpenStreetMap, OSGeo (test only) | publicly readable archives, used for training and testing only, not redistributed |
-| Dizzzy0x00/LLMGen-Phishing-Email-Dataset | Apache 2.0 |
-| Febriyansyah/phishing-emails-multilingual | MIT |
-| Our own made-up service and office mail, 12 languages | own work |
+| Lee Cheng Wei, [message-corpus](https://github.com/cw-l/message-corpus) | MIT |
+| A public set of brand marketing mail | GPL-3.0 |
+| Panza personal mail | described as for research |
+| Public list archives: Apache (to 2026), Python, GNU, Debian, Fedora, OpenStack, oVirt, freedesktop, Ubuntu, OpenStreetMap, OSGeo (test only) | publicly readable, no open licence: authors keep their rights. Not redistributed |
+| Our own inboxes | private, not shared |
+| PhishPLENS | testing only |
 
 Third-party licence notices are in `NOTICE`.
 
@@ -133,7 +163,7 @@ Made for [Mailflare](https://github.com/coworkinc/mailflare).
 
 ## Benchmarks
 
-spamml's model alone, without trusted senders, against other filters on the same emails. Each cell is **unwanted mail caught** (good mail wrongly flagged).
+Each model alone, without trusted senders, against other filters on the same emails. Each cell is **unwanted mail caught** (good mail wrongly flagged).
 
 ![Unwanted mail caught by each filter, higher is better](assets/benchmark-quality.png)
 
@@ -141,50 +171,51 @@ spamml's model alone, without trusted senders, against other filters on the same
 
 ![Space on disk for each filter, lower is better](assets/benchmark-size.png)
 
-| filter | caught, 0.1% target | caught, 0.5% target | caught, default cut-off | newest 3 months, default | median ms | size |
+| filter | caught, 0.1% target | caught, 0.5% target | caught, default cut-off | newest public mail, default | median ms | size |
 |---|---|---|---|---|---|---|
-| spamml 0.1.0 | 90.6% (0.15%) | 96.5% (0.53%) | 80.8% (0.06%) | 85.6% (0.00%) | 0.22 | 844 KB gzipped |
-| Mailflare rules | 0.8% (0.05%) | 1.2% (0.11%) | 0.0% (0.00%) | 0.0% (0.00%) | 0.42 | built into Mailflare |
-| Mailflare rules + spamml | 81.5% (0.09%) | 81.5% (0.09%) | 0.8% (0.00%) | 1.0% (0.00%) | 0.69 | Mailflare + 844 KB |
-| SpamAssassin, as installed | 7.8% (0.06%) | 16.7% (0.28%) | 12.3% (0.18%) | 11.0% (0.00%) | 37 | 227 MB |
-| SpamAssassin + word learner | 44.8% (0.11%) | 85.4% (0.49%) | 37.3% (0.08%) | 37.1% (0.00%) | 41 | 227 MB + 164 MB learned words |
-| Rspamd, as installed | 3.4% (0.05%) | 7.6% (0.54%) | 31.6% (23.63%) | 19.1% (59.75%) | 1.32 | 268 MB |
-| Rspamd, preparation rules off | 7.2% (0.11%) | 11.3% (0.27%) | 6.8% (0.11%) | 4.8% (8.62%) | 1.32 | 268 MB |
-| Rspamd + word learner | 43.0% (0.12%) | 69.5% (0.54%) | 81.9% (5.28%) | 55.7% (18.22%) | 2.22 | 268 MB + 95 MB learned words |
-| Rspamd + word learner, preparation rules off | 60.3% (0.14%) | 73.5% (0.43%) | 22.0% (0.04%) | 23.2% (1.13%) | 2.22 | 268 MB + 95 MB learned words |
-| Bogofilter | 76.9% (0.14%) | 91.7% (0.49%) | 79.8% (0.30%) | 82.9% (0.85%) | 6.23 | 0.3 MB program + 206 MB learned words |
-| RoBERTa spam | 38.9% (0.07%) | 63.7% (0.46%) | 90.5% (7.42%) | 81.8% (14.69%) | 97 | 500 MB |
-| BERT-tiny Enron | 22.0% (0.21%) | 32.3% (0.55%) | 95.6% (32.97%) | 88.6% (59.18%) | 4.23 | 18 MB |
+| spamml 0.3.0 | 90.9% (0.15%) | 97.0% (0.66%) | 81.0% (0.06%) | 86.4% (0.00%) | 0.24 | 849 KB gzipped |
+| spamml 0.4.0 | 92.9% (0.26%) | 96.9% (0.71%) | 88.7% (0.10%) | 85.2% (0.00%) | 0.27 | 908 KB gzipped |
+| Mailflare rules | 0.8% (0.05%) | 1.0% (0.10%) | 0.0% (0.00%) | 0.0% (0.00%) | 0.40 | built into Mailflare |
+| Mailflare rules + spamml 0.4.0 | 88.9% (0.10%) | 94.1% (0.33%) | 88.7% (0.10%) | 85.2% (0.00%) | 0.71 | Mailflare + 908 KB |
+| SpamAssassin, as installed | 8.7% (0.10%) | 15.4% (0.24%) | 13.3% (0.20%) | 13.6% (0.00%) | 32 | 251 MB |
+| SpamAssassin + word learner | 44.0% (0.15%) | 85.7% (0.45%) | 39.1% (0.12%) | 40.2% (0.00%) | 36 | 251 MB + 189 MB learned words |
+| Rspamd, as installed | 3.0% (0.05%) | 7.0% (0.51%) | 29.7% (22.66%) | 18.0% (39.84%) | 1.21 | 285 MB |
+| Rspamd, preparation rules off | 6.5% (0.10%) | 10.5% (0.27%) | 6.1% (0.10%) | 4.8% (0.24%) | 1.21 | 285 MB |
+| Rspamd + word learner | 50.3% (0.08%) | 67.0% (0.61%) | 80.5% (4.24%) | 74.5% (4.58%) | 1.65 | 285 MB + 97 MB learned words |
+| Rspamd + word learner, preparation rules off | 61.3% (0.13%) | 71.3% (0.43%) | 22.6% (0.03%) | 42.8% (0.00%) | 1.65 | 285 MB + 97 MB learned words |
+| Bogofilter | 77.9% (0.13%) | 92.9% (0.62%) | 81.7% (0.34%) | 86.8% (0.00%) | 5.07 | 0.3 MB program + 180 MB learned words |
+| RoBERTa spam | 42.2% (0.06%) | 70.0% (0.49%) | 90.6% (7.12%) | 81.3% (1.41%) | 71 | 500 MB |
+| BERT-tiny Enron | 24.7% (0.20%) | 36.4% (0.54%) | 95.6% (32.87%) | 88.0% (57.70%) | 1.53 | 18 MB |
 
 - "Target" means the cut-off was set on a separate slice of mail to wrongly flag at most that share of good mail. The bracket is what it then flagged.
 - "Default" is each filter's own cut-off.
-- Test mail: 14,263 unwanted and 16,845 good public emails up to 2024. "Newest 3 months": 598 unwanted and 708 good.
-- "Word learner" rows were also taught our training mail.
+- Test mail: 12,500 unwanted and 17,170 good public emails up to 2024. "Newest public mail": 689 unwanted and 851 good.
+- "Word learner" rows and Bogofilter were also taught 0.4.0's training mail.
 
-Phishing only:
+Phishing only (old public test):
 
 | filter | caught, 0.1% target | caught, 0.5% target | caught, default cut-off | median ms | size |
 |---|---|---|---|---|---|
-| DistilBERT phishing | 37.2% (0.24%) | 65.1% (0.88%) | 88.7% (4.65%) | 46 | 269 MB |
-| spamml 0.1.0 | 94.1% (0.15%) | 97.9% (0.53%) | 88.5% (0.06%) | 0.22 | 844 KB gzipped |
-| Mailflare rules | 9.7% (0.05%) | 11.4% (0.11%) | 0.0% (0.00%) | 0.42 | built into Mailflare |
-| Mailflare rules + spamml | 89.7% (0.09%) | 89.7% (0.09%) | 9.4% (0.00%) | 0.69 | Mailflare + 844 KB |
-| SpamAssassin, as installed | 32.4% (0.06%) | 55.6% (0.28%) | 45.4% (0.18%) | 37 | 227 MB |
-| SpamAssassin + word learner | 75.5% (0.11%) | 89.0% (0.49%) | 72.0% (0.08%) | 41 | 227 MB + 164 MB learned words |
-| Rspamd, as installed | 8.6% (0.05%) | 18.5% (0.54%) | 52.0% (23.63%) | 1.32 | 268 MB |
-| Rspamd, preparation rules off | 14.6% (0.11%) | 23.2% (0.27%) | 14.6% (0.11%) | 1.32 | 268 MB |
-| Rspamd + word learner | 58.0% (0.12%) | 70.3% (0.54%) | 79.9% (5.28%) | 2.22 | 268 MB + 95 MB learned words |
-| Rspamd + word learner, preparation rules off | 78.0% (0.14%) | 86.1% (0.43%) | 59.6% (0.04%) | 2.22 | 268 MB + 95 MB learned words |
-| Bogofilter | 74.8% (0.14%) | 92.0% (0.49%) | 78.9% (0.30%) | 6.23 | 0.3 MB program + 206 MB learned words |
-| RoBERTa spam | 28.0% (0.07%) | 49.0% (0.46%) | 84.5% (7.42%) | 97 | 500 MB |
-| BERT-tiny Enron | 16.6% (0.21%) | 23.9% (0.55%) | 93.2% (32.97%) | 4.23 | 18 MB |
+| DistilBERT phishing | 39.3% (0.23%) | 66.9% (0.86%) | 89.3% (4.36%) | 35 | 269 MB |
+| spamml 0.3.0 | 94.8% (0.15%) | 98.4% (0.66%) | 89.3% (0.06%) | 0.24 | 849 KB gzipped |
+| spamml 0.4.0 | 95.4% (0.26%) | 97.6% (0.71%) | 93.3% (0.10%) | 0.27 | 908 KB gzipped |
+| Mailflare rules | 9.0% (0.05%) | 10.6% (0.10%) | 0.0% (0.00%) | 0.40 | built into Mailflare |
+| Mailflare rules + spamml 0.4.0 | 93.7% (0.10%) | 96.4% (0.33%) | 93.3% (0.10%) | 0.71 | Mailflare + 908 KB |
+| SpamAssassin, as installed | 35.5% (0.10%) | 52.2% (0.24%) | 47.6% (0.20%) | 32 | 251 MB |
+| SpamAssassin + word learner | 74.9% (0.15%) | 88.5% (0.45%) | 73.9% (0.12%) | 36 | 251 MB + 189 MB learned words |
+| Rspamd, as installed | 8.8% (0.05%) | 18.8% (0.51%) | 52.8% (22.66%) | 1.21 | 285 MB |
+| Rspamd, preparation rules off | 14.2% (0.10%) | 23.0% (0.27%) | 14.2% (0.10%) | 1.21 | 285 MB |
+| Rspamd + word learner | 62.5% (0.08%) | 72.8% (0.61%) | 83.6% (4.24%) | 1.65 | 285 MB + 97 MB learned words |
+| Rspamd + word learner, preparation rules off | 83.4% (0.13%) | 90.1% (0.43%) | 58.4% (0.03%) | 1.65 | 285 MB + 97 MB learned words |
+| Bogofilter | 71.9% (0.13%) | 93.1% (0.62%) | 79.3% (0.34%) | 5.07 | 0.3 MB program + 180 MB learned words |
+| RoBERTa spam | 28.8% (0.06%) | 51.6% (0.49%) | 84.5% (7.12%) | 71 | 500 MB |
+| BERT-tiny Enron | 17.6% (0.20%) | 25.4% (0.54%) | 93.0% (32.87%) | 1.53 | 18 MB |
 
-- **These tests favour spamml and Bogofilter.** The test mail comes from the same sources as their training mail, and was already used to measure spamml. No fresh test set exists yet, so this does not show which filter is best.
-- **spamml loses on newer mail.** An earlier spamml model, tested on 2025 and later mail at a 0.5% target, caught 83.0%. Bogofilter caught 93.3% and SpamAssassin with a word learner 88.6%.
-- **In Mailflare the plugin does not move mail on its own.** It adds at most 40 points and the strictest spam cut-off is 55. With an empty account, rules plus spamml caught 0.8% at that cut-off.
+- **These tests favour spamml and Bogofilter.** The test mail comes from the same sources as their training mail, and was already used to measure spamml. This does not show which filter is best.
+- **On newer mail spamml is not ahead.** At a 0.5% target on the newest public mail: 0.4.0 caught 94.5%, 0.3.0 96.8%, Bogofilter 95.2%.
+- **In Mailflare** a message that spamml flags gets 90 points from the plugin, above the strictest spam cut-off (55), so it goes to Spam. Measured with an empty account.
 - **Old mail hides live checks.** No blocklists, SPF, DKIM or contacts. Rspamd, SpamAssassin and Mailflare are likely to do better on real incoming mail.
 - **Rspamd is shown twice.** Five of its rules react to how the test mail was prepared, not to the message.
-- **Ordinary service mail:** spamml flagged 3 of 59 made-up receipts, codes and notices at its own cut-off (Mailflare rules and SpamAssassin as installed flagged none). At the looser 0.5% target cut-off it flagged 21.
 
 Full tables, versions and method: [BENCHMARKS.md](BENCHMARKS.md).
 
